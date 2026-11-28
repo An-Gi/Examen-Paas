@@ -7,7 +7,7 @@ ROL ?= todos
 BUILD := docs/build
 
 .PHONY: ayuda verificar horas horas-md commits diagrama pdf lint todos secretos \
-        tf-init tf-plan tf-apply tf-destroy vpn proxy
+        tf-init tf-plan tf-apply tf-destroy vpn dns-publico proxy ip-fija ip-fija-borrar
 
 ayuda: ## Lista los objetivos disponibles
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[1m%-12s\033[0m %s\n", $$1, $$2}'
@@ -60,11 +60,20 @@ tf-plan: ## terraform plan
 tf-apply: ## terraform apply (crea la EC2: genera costo)
 	terraform -chdir=terraform apply
 
-tf-destroy: ## terraform destroy (hacerlo al terminar cada sesión)
+tf-destroy: ## terraform destroy (hacerlo al terminar cada sesión; la IP fija se conserva)
 	terraform -chdir=terraform destroy
 
+ip-fija: ## Reserva la IP pública fija (una sola vez: de ella dependen los NS del dominio)
+	terraform -chdir=terraform/ip-publica init -input=false && terraform -chdir=terraform/ip-publica apply
+
+ip-fija-borrar: ## Libera la IP fija (después de la defensa; obliga a repetir el cambio de NS)
+	terraform -chdir=terraform/ip-publica destroy
+
 vpn: ## Aplica el rol openvpn en la EC2
-	cd ansible && ansible-playbook playbooks/vpn.yml --skip-tags proxy
+	cd ansible && ansible-playbook playbooks/vpn.yml --tags vpn
+
+dns-publico: ## Aplica el rol bind_publico en la EC2 (Fase 5)
+	cd ansible && ansible-playbook playbooks/vpn.yml --tags dns
 
 proxy: ## Aplica el rol nginx_proxy en la EC2 (Fase 5)
 	cd ansible && ansible-playbook playbooks/vpn.yml --tags proxy

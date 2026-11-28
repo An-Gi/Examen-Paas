@@ -46,7 +46,7 @@ data "aws_subnet" "vpn" {
 # declarar el ingreso que se permite.
 resource "aws_security_group" "vpn" {
   name        = "${var.proyecto}-vpn"
-  description = "OpenVPN TCP (TAP y TUN), Nginx (CMS publico) y SSH restringido"
+  description = "OpenVPN TCP (TAP y TUN), Nginx y DNS (CMS publico) y SSH restringido"
   vpc_id      = data.aws_vpc.default.id
 
   tags = { Name = "${var.proyecto}-vpn" }
@@ -90,6 +90,19 @@ resource "aws_vpc_security_group_ingress_rule" "web" {
   to_port           = tonumber(each.value)
 }
 
+# DNS autoritativo de examenpaas.tech (rol bind_publico, Fase 5): cualquier resolvedor de Internet
+# pregunta aquí por cms.examenpaas.tech. UDP para las consultas normales, TCP para respuestas grandes.
+resource "aws_vpc_security_group_ingress_rule" "dns" {
+  for_each = toset(["udp", "tcp"])
+
+  security_group_id = aws_security_group.vpn.id
+  description       = "DNS autoritativo de examenpaas.tech (${each.value})"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = each.value
+  from_port         = 53
+  to_port           = 53
+}
+
 # Toda la salida permitida: la EC2 es el gateway a Internet de los clientes VPN (redirect-gateway).
 resource "aws_vpc_security_group_egress_rule" "todo" {
   security_group_id = aws_security_group.vpn.id
@@ -130,18 +143,22 @@ resource "aws_instance" "vpn" {
 
 # IP elástica: la IP pública automática cambia en cada stop/start, y de ella dependen el
 # "remote" de los .ovpn y el registro A de cms.<dominio>. Se cobra si queda sin asociar.
-resource "aws_eip" "vpn" {
-  domain   = "vpc"
-  instance = aws_instance.vpn.id
+# La IP elástica NO se crea aquí: vive en terraform/ip-publica (estado aparte) para que sobreviva a
+# los destroy de esta raíz. De ella dependen los NS del dominio (glue) y el "remote" de los .ovpn.
+data "aws_eip" "publica" {
+  tags = { Name = "${var.proyecto}-publica" }
+}
 
-  tags = { Name = "${var.proyecto}-vpn" }
+resource "aws_eip_association" "vpn" {
+  allocation_id = data.aws_eip.publica.id
+  instance_id   = aws_instance.vpn.id
 }
 
 # Inventario de Ansible generado: Ansible siempre apunta a la IP actual sin editarlo a mano.
 resource "local_file" "inventario_ansible" {
   filename = "${path.module}/../ansible/inventories/aws.ini"
   content = templatefile("${path.module}/templates/inventario.ini.tftpl", {
-    ip_publica    = aws_eip.vpn.public_ip
+    ip_publica    = data.aws_eip.publica.public_ip
     llave_privada = pathexpand(trimsuffix(var.ruta_llave_publica, ".pub"))
   })
   file_permission = "0644"

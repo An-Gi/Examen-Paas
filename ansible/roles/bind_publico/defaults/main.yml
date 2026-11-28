@@ -1,0 +1,8 @@
+# Valores por defecto del rol bind_publico (se sobrescriben en inventories/group_vars/all.yml)
+---
+# Subir el serial (AAAAMMDDNN) en CADA cambio de la zona: los secundarios y cachés lo comparan
+bind_publico_serial: 2026112801
+bind_publico_ttl: 300
+# IP pública fija (terraform/ip-publica): la del inventario generado por Terraform
+bind_publico_ip: "{{ ansible_host }}"
+bind_publico_correo_admin: "admin.{{ dominio_publico }}"

@@ -1,0 +1,19 @@
+// {{ ansible_managed }}
+// BIND9 autoritativo de {{ dominio_publico }} — Estudiante A (Fase 5)
+options {
+    directory "/var/cache/bind";
+
+    // Solo responde por sus propias zonas: sin recursión no puede usarse como resolvedor abierto
+    recursion no;
+    allow-query { any; };
+    // Sin secundario: nadie necesita copiar la zona (un AXFR abierto revela todos los nombres)
+    allow-transfer { none; };
+
+    // No revelar la versión exacta (dificulta buscar vulnerabilidades conocidas)
+    version "no disponible";
+
+    listen-on { any; };
+    listen-on-v6 { none; };
+    // Limita respuestas repetidas a una misma IP (mitiga amplificación con IP falsificada)
+    rate-limit { responses-per-second 10; };
+};
