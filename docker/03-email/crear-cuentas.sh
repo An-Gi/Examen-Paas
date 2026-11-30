@@ -21,7 +21,10 @@ for n in 1 2; do
   if grep -qs "^$cuenta|" "$CUENTAS"; then
     echo "ya existe: $cuenta"
   else
-    setup email add "$cuenta" "${!var:?definir $var en docker/.env}" >/dev/null
+    clave=${!var:?definir $var en docker/.env}
+    # Por stdin (clave y confirmación), no como argumento: así no queda en la línea de comandos de
+    # docker compose, que cualquier usuario de docker01 ve con `ps` y docker guarda en el contenedor.
+    printf '%s\n%s\n' "$clave" "$clave" | setup email add "$cuenta" >/dev/null
     echo "creada:    $cuenta"
   fi
 done
