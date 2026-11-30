@@ -35,6 +35,10 @@ def env(nombre, defecto=None):
 AD_URL = env("AD_URL")                       # ldaps://dc01.ad.paas.internal (por la VPN)
 AD_USUARIO = env("AD_USUARIO")               # svc-sync@ad.paas.internal
 AD_PASSWORD = env("AD_PASSWORD")
+# El valor de ejemplo de .env.example: sin esto, cada INTERVALO habría un inicio de sesión fallido de
+# svc-sync en el AD (y Compose no lo detecta, porque la variable no está vacía).
+if AD_PASSWORD in ("", "copiar-del-gestor", "cambiar"):
+    sys.exit("AD_SYNC_PASSWORD en docker/.env tiene el valor de ejemplo: copiar la de ad_password_sync")
 AD_BASE = env("AD_BASE")                     # OU=Usuarios,DC=ad,DC=paas,DC=internal
 AD_CA = env("AD_CA", "/ad-ca/ad-ca.crt")    # raíz de la CA del AD (PAAS-AD-CA) para verificar LDAPS
 LDAP_URL = env("LDAP_URL", "ldap://openldap:389")
@@ -48,6 +52,19 @@ OU_GRUPOS = f"ou=grupos,{LDAP_BASE}"
 
 def log(mensaje):
     print(time.strftime("%Y-%m-%d %H:%M:%S"), mensaje, flush=True)
+
+
+def buscar(con, base, filtro, attributes=None):
+    """search() de ldap3 que falla con una excepción si el servidor responde con error.
+
+    ldap3 no lanza excepciones por defecto: si la base no existe (OU renombrada, AD_BASE mal escrita)
+    devuelve False y 0 entradas. Sin esta revisión, "0 usuarios en el AD" borraría todo lo
+    sincronizado en OpenLDAP.
+    """
+    con.search(base, filtro, SUBTREE, attributes=attributes)
+    if con.result["result"] != 0:
+        raise RuntimeError(f"búsqueda en {base}: {con.result['description']} {con.result['message']}".strip())
+    return con.entries
 
 
 def conectar_ad(verificar=True):
@@ -69,14 +86,14 @@ def obtener_ca(destino):
     """
     with conectar_ad(verificar=False) as ad:
         dominio = ",".join(p for p in AD_BASE.split(",") if p.upper().startswith("DC="))
-        ad.search(f"CN=Certification Authorities,CN=Public Key Services,CN=Services,CN=Configuration,{dominio}",
-                  "(objectClass=certificationAuthority)", SUBTREE, attributes=["cn", "cACertificate"])
-        if not ad.entries:
+        entradas = buscar(ad, f"CN=Certification Authorities,CN=Public Key Services,CN=Services,CN=Configuration,{dominio}",
+                          "(objectClass=certificationAuthority)", attributes=["cn", "cACertificate"])
+        if not entradas:
             sys.exit("El AD todavía no publica su CA (etapa 3 del arranque sin terminar)")
-        der = ad.entries[0].cACertificate.raw_values[0]
+        der = entradas[0].cACertificate.raw_values[0]
     with open(destino, "w") as f:
         f.write(ssl.DER_cert_to_PEM_cert(der))
-    log(f"raíz {ad.entries[0].cn} guardada en {destino}")
+    log(f"raíz {entradas[0].cn} guardada en {destino}")
     log(f"SHA256: {hashlib.sha256(der).hexdigest().upper()}")
 
 
@@ -88,11 +105,11 @@ def rid(sid_binario):
 def leer_ad(ad):
     """Devuelve {sam: atributos} de los usuarios activos y {grupo: [sam]} de los grupos de AD_BASE."""
     # userAccountControl bit 2 = cuenta deshabilitada (regla de coincidencia bit a bit de AD)
-    ad.search(AD_BASE, "(&(objectCategory=person)(objectClass=user)"
-                       "(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
-              SUBTREE, attributes=["sAMAccountName", "givenName", "sn", "displayName", "mail", "objectSid"])
+    activos = buscar(ad, AD_BASE, "(&(objectCategory=person)(objectClass=user)"
+                                  "(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
+                     attributes=["sAMAccountName", "givenName", "sn", "displayName", "mail", "objectSid"])
     usuarios, dn_a_sam = {}, {}
-    for e in ad.entries:
+    for e in activos:
         sam = str(e.sAMAccountName).lower()
         dn_a_sam[e.entry_dn.lower()] = sam
         nombre = str(e.givenName) if e.givenName else sam
@@ -110,17 +127,16 @@ def leer_ad(ad):
             "loginShell": "/bin/bash",
             "employeeType": MARCA,
         }
-    ad.search(AD_BASE, "(objectClass=group)", SUBTREE, attributes=["cn", "member"])
     grupos = {}
-    for e in ad.entries:
+    for e in buscar(ad, AD_BASE, "(objectClass=group)", attributes=["cn", "member"]):
         miembros = sorted(dn_a_sam[m.lower()] for m in e.member.values if m.lower() in dn_a_sam)
         grupos[str(e.cn)] = miembros
     return usuarios, grupos
 
 
 def leer_ldap(ldap, base, marca_attr):
-    ldap.search(base, f"({marca_attr}={MARCA})", SUBTREE, attributes=ALL_ATTRIBUTES)
-    return {e.entry_dn: e.entry_attributes_as_dict for e in ldap.entries}
+    return {e.entry_dn: e.entry_attributes_as_dict
+            for e in buscar(ldap, base, f"({marca_attr}={MARCA})", attributes=ALL_ATTRIBUTES)}
 
 
 def comparar(actual, deseado):
@@ -157,6 +173,8 @@ def aplicar(ldap, existentes, deseados):
 
 
 def sincronizar():
+    if not os.path.isfile(AD_CA):
+        raise FileNotFoundError(f"falta {AD_CA}: correr una vez 'sincronizador --obtener-ca' (ver docker-compose.yml)")
     with conectar_ad() as ad:
         usuarios, grupos = leer_ad(ad)
     with Connection(Server(LDAP_URL, connect_timeout=10), LDAP_ADMIN, LDAP_PASSWORD, auto_bind=True) as ldap:
