@@ -1,0 +1,11 @@
+# Ajustes de Postfix que docker-mailserver agrega a main.cf — Estudiante A (Fase 3)
+# Solo se entrega dentro de paas.internal: cualquier destino externo se rebota en el acto, sin
+# intentar conectarse a Internet. El puerto 25 de salida NO siempre está bloqueado (en una red
+# residencial puede estar abierto), y un servidor de examen no debe enviar correo a terceros.
+default_transport = error:5.7.1 Este servidor solo entrega correo dentro de paas.internal
+
+# Puerto 25 (sin autenticación): se rechaza cualquier remitente de paas.internal. Nuestras cuentas
+# envían por 587/465 con usuario y contraseña; si llega por el 25 "de" usuario1, es una suplantación.
+# SPOOF_PROTECTION solo cubre a los usuarios autenticados, por eso hace falta esta regla.
+# Solo afecta al 25: 587 y 465 usan sus propias reglas (mua_sender_restrictions en master.cf).
+smtpd_sender_restrictions = check_sender_access inline:{ { paas.internal = REJECT 5.7.1 Remitente de paas.internal sin autenticar: enviar por 587 con usuario y clave } }, $dms_smtpd_sender_restrictions

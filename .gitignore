@@ -46,6 +46,9 @@ docker/03-email/dms/
 # Raíz de la CA del AD (la obtiene el sincronizador; cambia en cada instalación del AD)
 docker/02-ldap/ad-ca/*
 !docker/02-ldap/ad-ca/.gitkeep
+# Certificado del correo: lo copia preparar-tls.sh desde ca/ (la llave nunca va a Git)
+docker/03-email/tls/*
+!docker/03-email/tls/.gitkeep
 docker/extras/uptime-kuma/data/
 docker/90-respaldo-dhcp/data/*
 !docker/90-respaldo-dhcp/data/dhcpd.conf
