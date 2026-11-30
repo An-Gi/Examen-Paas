@@ -50,13 +50,24 @@ echo "== NIC NAT por nombre (el instalador la ató a la MAC de la plantilla)"
 # la NAT solo funcionaba por la regla genérica de dracut. Se reemplaza por una que use el nombre.
 NAT_IFACE=$(ip -o route show default | awk '{print $5; exit}')
 NAT_IFACE="${NAT_IFACE:-enp0s8}"
+# DNS fijo en 10.0.2.3 (reenviador del NAT de VirtualBox), no el que llega por DHCP: ese es el del
+# Mac al arrancar la VM y deja de responder cuando el Mac cambia de red. Detalle en dns-nat.sh.
 cat > /etc/netplan/00-installer-config.yaml <<EOF
-# Generado por configurar-vm — adaptador NAT (salida a Internet), por nombre y no por MAC
+# Generado por dns-nat.sh / configurar-vm — adaptador NAT (salida a Internet), por nombre y no por MAC
+# DNS fijo en el reenviador del NAT de VirtualBox: sigue al Mac aunque cambie de red.
 network:
   version: 2
   ethernets:
     ${NAT_IFACE}:
       dhcp4: true
+      dhcp4-overrides:
+        use-dns: false
+        use-domains: false
+      ra-overrides:
+        use-dns: false
+        use-domains: false
+      nameservers:
+        addresses: [10.0.2.3]
 EOF
 chmod 600 /etc/netplan/00-installer-config.yaml
 

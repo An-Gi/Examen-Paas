@@ -83,6 +83,15 @@ Todos se publican **solo en `10.10.10.30`**, no en `0.0.0.0`. Así se evita, por
 - los clones enlazados no heredan cambios hechos en la plantilla después de clonarlos;
 - las VMs nuevas (por ejemplo, el cliente de `wan-dhcp`) salen de la plantilla.
 
+**DNS fijo en el NAT de VirtualBox.** `scripts/vm/dns-nat.sh` hace que cada VM use siempre `10.0.2.3` como DNS en vez del que le pasa el DHCP del NAT. Ese DHCP entrega los servidores DNS que tenía el Mac **al arrancar la VM**. El 2026-11-30, `docker01` había arrancado en la red del TEC (172.20.10.x), el Mac pasó a otra red y la VM dejó de resolver nombres externos (`apt` y `docker pull` fallaban) aunque tenía Internet. `10.0.2.3` es el reenviador DNS del NAT: pregunta al DNS que tenga el Mac en ese momento, así que las VMs siguen funcionando cuando el Mac cambia de red (casa, hotspot, el router de la defensa) sin reiniciarlas. VirtualBox 7.2 ya no tiene `--natdnsproxy`, por eso el ajuste va dentro de la VM. `configurar-vm.sh` lo aplica a los clones nuevos. Ya está aplicado en las cuatro VMs (2026-11-30); **restaurar un snapshot anterior lo deshace**, así que después de restaurar uno se vuelve a correr:
+
+```bash
+# Desde la raíz del repo en el Mac: copia el script (un snapshot viejo puede no tenerlo) y lo corre
+for h in 10 20 30 40; do
+  scp -q scripts/vm/dns-nat.sh zekken@10.10.10.$h:/tmp/ && ssh -t zekken@10.10.10.$h 'sudo bash /tmp/dns-nat.sh'
+done
+```
+
 **Rutina antes de cada snapshot de fase** (con la VM ya funcionando):
 
 ```bash
