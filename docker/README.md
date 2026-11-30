@@ -8,7 +8,7 @@ Todos corren en `docker01` (10.10.10.30). Los puertos se publican **solo en esa 
 |---|---|---|---|---|---|
 | 1 | `01-dns-bind9` | DNS · BIND9 | A | `dig @10.10.10.30 web01.paas.internal +short` | 🟨 (probado en local; falta docker01) |
 | 2 | `02-ldap` | Linux Domain Controller · LDAP | A | `ldapsearch` + alta de usuario en phpLDAPadmin | ⬜ |
-| 3 | `03-email` | Email Server | A | Correo de usuario1 a usuario2 por Roundcube | 🟨 probado en Docker local; falta `docker01` |
+| 3 | `03-email` | Email Server | A | Correo de usuario1 a usuario2 por Roundcube | ✅ probado en `docker01` con la CA real |
 | 4 | `04-owncloud` | OwnCloud | B | Login y subida de un archivo | ✅ |
 | 5 | `05-ftp` | FileServer · FTP | B | `rclone mount` en otra VM (`probar-montajes.sh ftp`) | ✅ |
 | 6 | `06-smb` | FileServer · SMB | B | `mount -t cifs` en otra VM (`probar-montajes.sh smb`) | ✅ |
