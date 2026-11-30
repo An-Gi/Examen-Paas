@@ -13,16 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."    # carpeta ca/
 
 CNF=openssl-ca.cnf
-# El enunciado pide OpenSSL. /usr/bin/openssl de macOS es LibreSSL: no entiende varias opciones
-# (x509 -ext) y cifra la llave con valores viejos (PBKDF2 con SHA-1). Se usa el de Homebrew.
-OPENSSL="${OPENSSL:-openssl}"
-if "$OPENSSL" version | grep -q LibreSSL; then
-  for alt in /opt/homebrew/bin/openssl /usr/local/bin/openssl; do
-    [[ -x $alt ]] && ! "$alt" version | grep -q LibreSSL && { OPENSSL=$alt; break; }
-  done
-  "$OPENSSL" version | grep -q LibreSSL && { echo "Se necesita OpenSSL 3 o más reciente: brew install openssl"; exit 1; }
-fi
-openssl() { command "$OPENSSL" "$@"; }
+source scripts/openssl.sh   # OpenSSL de Homebrew en vez del LibreSSL de macOS
 DIAS_CA=3650               # raíz: 10 años, vive en un solo lugar y se reemplaza con poca frecuencia
 # Si CA_PASS existe, openssl la toma del entorno; si no, la pregunta.
 # genpkey usa -pass para la llave que escribe; req y ca usan -passin para la que leen.
