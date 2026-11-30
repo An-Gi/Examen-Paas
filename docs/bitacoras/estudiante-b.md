@@ -20,3 +20,4 @@
 | 2026-11-27 | Router Linksys E1200 V2 (DD-WRT) en la red del TEC para la defensa, con pruebas de salida y documentación | 1.0 | F7 |
 | 2026-11-30 | Revisión del PR #12 (correo) en docker01 con la CA real: mail.crt, suplantación por el 25, permisos y LibreSSL | 2.0 | F3 |
 | 2026-11-30 | DNS de las VMs fijo en el reenviador del NAT de VirtualBox (dns-nat.sh), con pruebas tras reiniciar | 0.33 | F0 |
+| 2026-11-30 | Revisión del PR #13 (LDAP + AD): conflictos, permisos en docker01, borrado masivo del sincronizador y subredes | 1.5 | F3 |
