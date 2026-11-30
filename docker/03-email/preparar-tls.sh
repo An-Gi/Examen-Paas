@@ -5,6 +5,8 @@
 # Luego: bash docker/desplegar.sh   (copia tls/ a docker01; mail.key nunca va a Git: *.key en .gitignore)
 set -euo pipefail
 cd "$(dirname "$0")/../.."    # raíz del repo
+# Mismo OpenSSL que ca.sh: con el LibreSSL de macOS, `x509 -ext` falla al final del script
+source ca/scripts/openssl.sh
 DEST=docker/03-email/tls
 for f in ca/certs/ca.crt ca/certs/mail.crt ca/private/mail.key; do
   [[ -f $f ]] || { echo "Falta $f: firmar antes el certificado (ca.sh csr mail + ca.sh firmar mail)"; exit 1; }
