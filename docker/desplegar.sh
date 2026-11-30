@@ -14,14 +14,12 @@ case "${1:-docker01}" in
 esac
 # --exclude .env: nunca se sobrescribe el .env real de la VM con nada del Mac
 rsync -aR --exclude '.env' --exclude '.DS_Store' "${ARCHIVOS[@]}" "$USUARIO@$IP:paas/"
-# Solo los archivos del usuario: los que crean los contenedores como root (p. ej. 03-email/dms/config)
-# no se pueden tocar sin sudo, y chmod -R fallaría ahí y cortaría el despliegue.
-ssh "$USUARIO@$IP" 'find ~/paas -user "$(id -u)" -exec chmod go-rwx {} +'
-# Excepción: archivos públicos (sin secretos) que un contenedor lee con un usuario que no es root.
-# Roundcube corre PHP como www-data: con 600 no puede leer su configuración TLS ni la raíz de la CA,
-# y entonces no confía en el certificado de mail y no puede conectarse a IMAP ni a SMTP.
-# La llave (tls/mail.key) se queda en 600: la lee docker-mailserver como root.
-if [[ ${1:-docker01} == docker01 ]]; then
-  ssh "$USUARIO@$IP" 'cd ~/paas/docker/03-email && chmod 644 roundcube/tls.inc.php tls/ca.crt tls/mail.crt 2>/dev/null || true'
-fi
+# Permisos: solo ~/paas queda en 700, así ningún otro usuario de la VM puede entrar ni leer nada.
+# Los archivos conservan los permisos del repo (rsync -a): 644 y 755, salvo los secretos, que ya
+# vienen en 600 (tls/mail.key) o nunca se copian (.env, que vive solo en la VM).
+# No se hace chmod -R go-rwx: los contenedores leen sus montajes y su contexto de build con usuarios
+# que no son root (www-data en Roundcube, bind en BIND9, nobody en el sincronizador de LDAP) y con
+# 600 fallaban con "Permission denied". Además, chmod -R no puede tocar los archivos que crean los
+# contenedores como root (p. ej. 03-email/dms/config) y cortaba el despliegue.
+ssh "$USUARIO@$IP" 'chmod 700 ~/paas'
 echo "Copiado a $USUARIO@$IP:~/paas/"
