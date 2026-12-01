@@ -496,6 +496,45 @@ k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/ins
 
 ## Acceso público al CMS con dominio — Estudiante A
 
+```
+navegador ──DNS──► ns1.examenpaas.tech (BIND en la EC2) ── cms = 13.58.25.199
+navegador ──HTTPS──► 13.58.25.199 (Nginx en la EC2, TLS de Let's Encrypt)
+                         └─HTTP por el túnel OpenVPN──► web01 10.8.0.20:80 (Apache + WordPress)
+```
+
+El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para publicarlo, `web01` se conecta como **cliente** a la VPN de AWS (`web01.ovpn`, IP fija `10.8.0.20`, sin `redirect-gateway`). La EC2 sí es alcanzable desde Internet, así que hace de puerta de entrada.
+
+### IP fija y DNS autoritativo
+
+- **IP fija.** `terraform/ip-publica` reserva la IP elástica `13.58.25.199` en un estado de Terraform aparte, así que **sobrevive a los `destroy`** de la VPN. El `main.tf` principal la busca por su etiqueta y la asocia a la EC2 en cada `apply`. Sin esto, la IP cambiaría en cada prueba y habría que volver a delegar el dominio, lo que tarda hasta 48 h. Costo: ~USD 0,005/h mientras no esté asociada.
+- **BIND autoritativo** (rol `bind_publico`, `make dns-publico`). Sirve la zona `examenpaas.tech` (`ns1`, `ns2`, `cms` → IP fija, más `CAA` que solo permite certificados de Let's Encrypt).
+  - Medidas de seguridad: no hace recursión (no es un resolvedor abierto que se pueda usar en ataques de amplificación), no permite transferencias de zona, oculta la versión y limita la tasa de respuestas.
+  - La zona se valida con `named-checkzone` antes de instalarse.
+- **Delegación en name.com.** Primero se registran los *glue* `ns1`/`ns2.examenpaas.tech` → IP fija, y después se cambian los *nameservers* del dominio a esos dos nombres.
+
+### Reverse proxy (rol `nginx_proxy`, `make proxy`)
+
+- Nginx en la EC2 **termina TLS** y reenvía por HTTP a `10.8.0.20` a través del túnel, que ya va cifrado por OpenVPN. La petición sale de la EC2 con su IP del túnel, `10.8.0.1`, que es la única desde la que WordPress acepta `X-Forwarded-Proto: https` (ver *Servidor web y CMS*). Por eso los enlaces del sitio salen en `https://cms.examenpaas.tech`.
+- **Certificado de Let's Encrypt** con `certbot certonly --webroot` (reto HTTP-01 en el puerto 80):
+  - El rol solo lo pide si `cms.examenpaas.tech` ya resuelve a la EC2 desde Internet (lo comprueba con `dig @1.1.1.1`). Si no, deja el sitio en HTTP y avisa, para no gastar intentos del límite de Let's Encrypt (5 certificados por semana para el mismo nombre).
+  - Nginx se configura en dos pasadas: primero HTTP, para que Let's Encrypt pueda validar el dominio, y después HTTP → HTTPS.
+  - `certbot.timer` renueva el certificado automáticamente, y un gancho recarga Nginx cuando lo hace.
+- **Protecciones:**
+  - Una petición a la IP sin el nombre recibe `444`: Nginx cierra la conexión sin responder, como ocurre con los bots que recorren Internet.
+  - En TLS, un nombre ajeno se rechaza en el saludo (`ssl_reject_handshake`).
+  - Se oculta la versión de Nginx y solo se aceptan TLS 1.2 y 1.3.
+  - **Sin HSTS:** si el certificado fallara el día de la defensa, el navegador no dejaría entrar ni por HTTP.
+- **Si `web01` no está conectado**, Nginx responde en ≤ 5 s con una página 502 propia ("el proxy funciona, pero no llega a `web01` por el túnel"), en lugar de dejar la conexión colgada. En la demo, esto separa los dos puntos de falla: AWS o túnel.
+
+**Pruebas locales (2026-11-30, `nginx:1.24`, la versión de Ubuntu 24.04):** las dos variantes de la configuración (sin certificado y con certificado) pasan `nginx -t`.
+
+| Prueba | Resultado |
+|---|---|
+| `curl http://<ip>/` sin nombre | Conexión cerrada (`444`) |
+| `curl -H 'Host: cms.examenpaas.tech' http://…/wp-login.php` | `301` → `https://cms.examenpaas.tech/wp-login.php` |
+| TLS con SNI `otro.com` | Saludo rechazado |
+| `https://cms.examenpaas.tech` con `web01` apagado | `502` con la página propia en 0,06 s |
+
 ## Extras
 
 <!-- Extras = servicios del enunciado por encima de los seis (respuesta del profesor a la pregunta #4, ADR-0003). -->

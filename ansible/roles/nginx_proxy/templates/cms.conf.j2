@@ -1,18 +1,85 @@
 # {{ ansible_managed }}
 # Reverse proxy público del CMS — Estudiante A (Fase 5)
-server {
-    listen 80;
-    server_name {{ cms_fqdn }};
+# {{ cms_fqdn }} → aquí → túnel VPN → web01 ({{ web01_ip_vpn }}:80)
+{% macro proxy() %}
+    # Subidas de medios de WordPress
+    client_max_body_size 64m;
 
     location / {
-        # web01 por el túnel VPN (IP fija por client-config-dir)
+        # web01 por el túnel VPN (IP fija por client-config-dir). La petición sale desde 10.8.0.1,
+        # la única IP de la que WordPress acepta X-Forwarded-Proto (nativo/web01/instalar.sh).
         proxy_pass http://{{ web01_ip_vpn }};
+        proxy_http_version 1.1;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        # WordPress usa esta cabecera para armar URLs https (WP_HOME dinámico, ver nativo/README.md)
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Si el túnel está caído se responde rápido con la página 502, en lugar de esperar 60 s
+        proxy_connect_timeout 5s;
+        proxy_read_timeout    60s;
+    }
+
+    error_page 502 503 504 /no-disponible.html;
+    location = /no-disponible.html {
+        root {{ nginx_proxy_paginas_dir }};
+        internal;
+    }
+{% endmacro %}
+
+# Peticiones a la IP sin el nombre (bots que recorren Internet): se cierra la conexión sin responder
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+{% if nginx_proxy_tls %}
+server {
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+{% endif %}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ cms_fqdn }};
+    server_tokens off;
+
+    # Reto HTTP-01 de Let's Encrypt (certbot --webroot escribe aquí)
+    location /.well-known/acme-challenge/ {
+        root {{ nginx_proxy_acme_dir }};
+    }
+{% if nginx_proxy_tls %}
+
+    location / {
+        return 301 https://$host$request_uri;
     }
 }
-# TODO(A): certbot agrega el bloque 443. Si OpenVPN usa el plan B (TCP 443 + port-share),
-#          Nginx debe escuchar en otro puerto interno; documentar la decisión.
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name {{ cms_fqdn }};
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/{{ cms_fqdn }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ cms_fqdn }}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    # Sin HSTS: si el certificado fallara el día de la defensa, el navegador no dejaría entrar ni por HTTP
+
+    access_log /var/log/nginx/cms-access.log;
+    error_log  /var/log/nginx/cms-error.log;
+{{ proxy() }}
+}
+{% else %}
+    # Todavía sin certificado: el CMS se sirve por HTTP hasta que el DNS apunte aquí
+
+    access_log /var/log/nginx/cms-access.log;
+    error_log  /var/log/nginx/cms-error.log;
+{{ proxy() }}
+}
+{% endif %}
