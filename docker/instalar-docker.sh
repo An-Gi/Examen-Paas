@@ -28,12 +28,19 @@ echo "== 2. Paquetes"
 apt-get update -q
 apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-echo "== 3. Rotación de logs de los contenedores (si no, crecen sin límite en el disco de 24 GB)"
+echo "== 3. daemon.json: rotación de logs y subredes propias para las redes de Compose"
+# Logs: si no se rotan, crecen sin límite en el disco de 24 GB.
+# Subredes: por defecto Docker usa 172.17.0.0/16 ... 172.31.0.0/16, una /16 por red de Compose.
+# docker01 es cliente VPN y enruta 172.31.0.0/16 (la VPC de AWS, donde vive el AD) por el túnel
+# (ADR-0004); si alguna red de Docker tomara esa /16, la ruta chocaría y el AD dejaría de responder.
+# 10.210.0.0/16 en bloques /24 no se cruza con la LAN (10.10.10.0/24), las VPN (10.8 y 10.9), el NAT
+# de VirtualBox (10.0.2.0/24) ni las redes del TEC y de AWS (172.x), y alcanza para 256 redes.
 install -d /etc/docker
 cat > /etc/docker/daemon.json <<'JSON'
 {
   "log-driver": "json-file",
-  "log-opts": { "max-size": "10m", "max-file": "3" }
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "default-address-pools": [ { "base": "10.210.0.0/16", "size": 24 } ]
 }
 JSON
 systemctl enable --now docker

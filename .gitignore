@@ -43,6 +43,9 @@ crash.*.log
 
 # --- Datos de contenedores ------------------------------------------------------
 docker/03-email/dms/
+# Raíz de la CA del AD (la obtiene el sincronizador; cambia en cada instalación del AD)
+docker/02-ldap/ad-ca/*
+!docker/02-ldap/ad-ca/.gitkeep
 # Certificado del correo: lo copia preparar-tls.sh desde ca/ (la llave nunca va a Git)
 docker/03-email/tls/*
 !docker/03-email/tls/.gitkeep

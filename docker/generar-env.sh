@@ -26,3 +26,6 @@ while IFS= read -r linea; do
 done < .env.example
 echo "docker/.env: $nuevas variable(s) nueva(s); $(grep -c '=' .env) en total. Permisos: $(stat -c %a .env)"
 grep -q '=cambiar$' .env && echo "AVISO: quedan valores 'cambiar' en .env" || true
+# Las que no se pueden inventar (deben coincidir con otro sistema, p. ej. el AD): se copian a mano
+pendientes=$(grep -E '=copiar-del-gestor$' .env | cut -d= -f1 | tr '\n' ' ')
+[[ -z $pendientes ]] || echo "AVISO: copiar del gestor de contraseñas a docker/.env: $pendientes"

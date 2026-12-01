@@ -216,7 +216,7 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
   docker run --rm -v "$PWD/config:/etc/bind:ro" --entrypoint named-checkconf ubuntu/bind9:9.20-26.04 -z
   ```
 
-**Pruebas (2026-11-28, Docker local en el Mac con `IP_DOCKER01=127.0.0.1`; falta repetirlas en `docker01`):**
+**Pruebas (2026-11-28, Docker local en el Mac con `IP_DOCKER01=127.0.0.1`). En `docker01` (2026-11-30) no arrancaba hasta corregir los permisos de `desplegar.sh`; después, `web01.paas.internal` y el `MX` responden igual:**
 
 | Prueba | Resultado |
 |---|---|
@@ -229,7 +229,54 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 | `dig @10.10.10.30 paas.internal AXFR` | `Transfer failed.` |
 | Reinicio del contenedor | Sigue respondiendo |
 
-### LDAP (OpenLDAP) — Estudiante A
+### LDAP (OpenLDAP) sincronizado con Active Directory — Estudiante A
+
+`docker/02-ldap` + `terraform/ad.tf` ([ADR-0004](decisiones/0004-active-directory-ec2-sincronizacion.md)). El enunciado pide que el Linux Domain Controller se sincronice con Active Directory, y el profesor lo hizo obligatorio (C3, ADR-0003).
+
+- **Windows Domain Controller en EC2.** No existe Windows Server para ARM64, así que corre en una t3.medium (Windows Server 2025 con escritorio) **sin IP pública**: solo acepta tráfico del servidor VPN. Terraform la crea con `crear_ad = true` (~USD 0,06/h) y un script de cuatro etapas la deja lista sin intervención:
+  1. Contraseña de Administrator y nombre `dc01`.
+  2. Bosque `ad.paas.internal` (NetBIOS `PAAS`) con DNS integrado.
+  3. `OU=Usuarios`, grupo `Estudiantes`, `ana.mora`, `luis.vargas` y la cuenta de solo lectura `svc-sync`.
+  4. CA empresarial `PAAS-AD-CA` (AD CS), que le emite al DC su certificado para LDAPS.
+- **`docker01` llega al AD por la VPN** (`docker01.ovpn`, IP fija `10.8.0.30`). Ignora el `redirect-gateway` y solo enruta `172.31.0.0/16` por el túnel. El AD tiene siempre la IP `172.31.0.50`, porque la subred está fijada en `us-east-2a`.
+- **OpenLDAP 2.4** (`osixia/openldap:1.5.0`, arm64) con `ou=usuarios` y `ou=grupos`, y **phpLDAPadmin** en el 8081.
+- **Sincronizador propio** (`sincronizador/sincronizar.py`, Python + `ldap3`, ~150 líneas), que corre como tercer contenedor cada 120 s:
+  - lee por **LDAPS verificado** los usuarios activos y los grupos de `OU=Usuarios`;
+  - aplica altas, cambios y bajas en OpenLDAP, y solo toca las entradas con la marca `ad-sync`;
+  - asigna `uidNumber` = 10000 + RID del SID;
+  - **si una búsqueda falla, no toca nada.** `ldap3` no lanza excepciones por defecto: una búsqueda en una base que no existe (OU renombrada, `AD_BASE` mal escrita) devuelve `False` y 0 entradas, y el sincronizador lo habría tomado como "el AD no tiene usuarios" y borrado todo lo sincronizado. Todas las búsquedas pasan por `buscar()`, que lanza un error si el servidor no responde `success` (revisión de B, 2026-11-30);
+  - no arranca con la contraseña de ejemplo (`copiar-del-gestor`) ni sin la raíz del AD: así no hay un inicio de sesión fallido de `svc-sync` cada 120 s, y el mensaje dice qué falta.
+- **¿Por qué LDAPS?** Windows Server 2025 rechaza el *bind* simple sin firma ni TLS por el 389 (`Strong(er) authentication required`). En lugar de apagar esa protección, se instaló AD CS. La raíz se obtiene una vez con `--obtener-ca` (confianza en el primer uso) y desde entonces cada conexión verifica el certificado y el nombre `dc01.ad.paas.internal`.
+- **Las contraseñas no se copian**: el AD nunca entrega sus hashes por LDAP. Es una limitación documentada (ver ADR-0004).
+
+**Puesta en marcha en `docker01`:** `crear_ad = true` + `make tf-apply` + `make vpn`. Después se instala `docker01.ovpn`, se definen `AD_SYNC_PASSWORD` y `AD_IP` en `.env` y se ejecuta `./compose.sh 02-ldap run --rm -u root sincronizador --obtener-ca` seguido de `./compose.sh 02-ldap up -d`.
+
+**Pruebas (2026-11-28, AD real en EC2; OpenLDAP en Docker local del Mac, con un contenedor Linux como cliente VPN `docker01`):**
+
+| Prueba | Resultado |
+|---|---|
+| Bind simple de `svc-sync` por el 389 | `Strong(er) authentication required` (por eso LDAPS) |
+| `openssl s_client -connect 172.31.0.50:636` | Certificado `CN=dc01.ad.paas.internal`, emisor `PAAS-AD-CA` |
+| `--obtener-ca` | Raíz guardada; huella SHA-256 `D4A4FC22…6370` |
+| Primera sincronización | Alta de `ana.mora`, `luis.vargas` y `Estudiantes` (2 miembros); `uidNumber` 11105 y 11106 |
+| En el AD: alta de `carla.rojas`, apellido de `ana.mora`, `luis.vargas` deshabilitado | Alta, cambio (`sn`, `cn`), baja y cambio de `member` en el grupo |
+| Segunda ejecución | 0 altas, 0 cambios, 0 bajas (idempotente) |
+| `uid=local.prueba` creado a mano en OpenLDAP | Intacto (no tiene la marca) |
+| Sincronizador con las CA públicas en vez de `PAAS-AD-CA` | `CERTIFICATE_VERIFY_FAILED` |
+| Modo continuo | Una sincronización cada `AD_SYNC_INTERVALO` segundos |
+| Memoria | OpenLDAP ~44 MB, phpLDAPadmin ~95 MB, sincronizador ~28 MB |
+
+**Pruebas en `docker01` sin el AD (2026-11-30, revisión de B; el AD y la VPN de `docker01` quedan para la prueba conjunta):**
+
+| Prueba | Resultado |
+|---|---|
+| `./compose.sh 02-ldap up -d --build` | OpenLDAP *healthy* con `ou=usuarios` y `ou=grupos`; phpLDAPadmin responde 200 |
+| Búsqueda anónima desde la LAN | `No such object (32)`: sin lectura anónima |
+| Sincronizador antes de la corrección | `python3: can't open file '/usr/local/bin/sincronizar.py': [Errno 13] Permission denied` en bucle (el archivo llegaba en `600` y el contenedor corre como `nobody`); ahora `COPY --chmod=644` |
+| `nobody` entra a `ad-ca/` | Antes: `Permission denied` (carpeta en `700`). Ahora sí |
+| `ldap3` con una base inexistente | Antes: `False`, 0 entradas y sin excepción. Ahora `buscar()` y `leer_ldap()` lanzan `RuntimeError: … noSuchObject` |
+| Sincronizador con `AD_SYNC_PASSWORD=copiar-del-gestor` | Se detiene: "tiene el valor de ejemplo" |
+| Sincronizador sin `ad-ca.crt` | `falta /ad-ca/ad-ca.crt: correr una vez 'sincronizador --obtener-ca'` |
 
 ### Correo (docker-mailserver + Roundcube) — Estudiante A
 
@@ -245,7 +292,7 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 - **Solo entrega dentro de `paas.internal`.** `postfix-main.cf` pone `default_transport = error:…`: un correo a cualquier dominio externo se rebota en el acto, sin conectarse a Internet. No se puede contar con que el puerto 25 de salida esté bloqueado: en la red de A no lo estaba, y durante la prueba del relay abierto un aviso de no entrega llegó al servidor real de un dominio externo (2026-11-28).
 - **Filtros apagados** (ClamAV, SpamAssassin, Rspamd, Amavis, DKIM, DMARC, SPF, Postgrey, Fail2ban). El correo no entra ni sale de Internet, y `docker01` tiene ~3,5 GB para todos los servicios: solo ClamAV usaría ~1 GB. Así, el servicio completo usa **~95 MB**.
 - **Datos en volúmenes con nombre** (`mail_data`, `mail_state`, `roundcube_data`), y las cuentas en `dms/config/` (ignorado por Git).
-- **Permisos en `docker01`.** `docker/desplegar.sh` deja `~/paas` sin permisos para otros usuarios, pero Roundcube corre PHP como `www-data`: con `600` no podía leer `tls.inc.php` ni `tls/ca.crt` (`Permission denied` en el log), y entonces no confiaba en el certificado de `mail`. En Docker Desktop del Mac no se nota porque no aplica los permisos igual. `desplegar.sh` ahora deja esos archivos públicos en `644`; `mail.key` sigue en `600` (la lee docker-mailserver como root). Además, el `chmod` solo toca archivos del usuario: los que crea el contenedor como root en `dms/config/` cortaban el despliegue.
+- **Permisos en `docker01`.** Roundcube corre PHP como `www-data`: con los archivos en `600` no podía leer `tls.inc.php` ni `tls/ca.crt` (`Permission denied` en el log), y entonces no confiaba en el certificado de `mail`. En Docker Desktop del Mac no se nota porque no aplica los permisos igual. Ver "Permisos" en la preparación de `docker01`: ahora los archivos conservan los permisos del repo (`644`) y `mail.key` sigue en `600` (la lee docker-mailserver como root).
 - **Roundcube va por HTTP (8082), sin TLS.** La contraseña del correo web viaja sin cifrar entre el navegador y `docker01`. Se acepta para la demo porque esa red es la host-only del Mac (`10.10.10.0/24`), que no sale del anfitrión. En producción iría detrás de HTTPS con el mismo certificado, que ya incluye `webmail.paas.internal` en el SAN.
 
 **Pruebas (2026-11-28, Docker local en el Mac con `IP_DOCKER01=127.0.0.1` y una CA de prueba desechable):**
@@ -288,12 +335,16 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
    - `scripts/vm/ajustes-demo.sh` agrega 1 GB de swap y apaga las actualizaciones automáticas (ver §4, db01).
    - `docker/instalar-docker.sh` instala Docker 29.10 y el plugin Compose 5.8 desde el repositorio oficial de Docker (ya tiene Ubuntu 26.04 en arm64).
    - También limita los logs de cada contenedor a 3 × 10 MB y agrega `zekken` al grupo `docker`. Ese grupo equivale a root en la VM, así que solo lo tiene quien la administra.
+   - **Subredes de Docker en `10.210.0.0/16`** (bloques `/24`, `default-address-pools` en `daemon.json`). Por defecto Docker usa `172.17.0.0/16`…`172.31.0.0/16`, una por red de Compose, y `docker01` ya iba por la `172.22`. Como `docker01` enruta `172.31.0.0/16` (la VPC donde vive el AD) por la VPN (ADR-0004), una red de Docker en esa `/16` haría chocar la ruta. `10.210.0.0/16` no se cruza con la LAN, las VPN, el NAT de VirtualBox ni las redes del TEC o de AWS. Después de cambiarlo, cada servicio se baja y se vuelve a levantar para recrear su red (los volúmenes no se tocan).
 2. **Secretos.** `docker/generar-env.sh` crea `docker/.env` (permisos 600) a partir de `.env.example`:
    - cada valor `cambiar` se reemplaza por una contraseña aleatoria alfanumérica de 24 caracteres (`openssl rand`), sin imprimirla;
    - las variables que ya existen no se tocan, así que A puede volver a correrlo para agregar las suyas.
 
+   - las que deben coincidir con otro sistema (`AD_SYNC_PASSWORD`, igual a la del AD) vienen como `copiar-del-gestor`, y el script avisa cuáles faltan.
+
    El `.env` vive solo en la VM y en el gestor de contraseñas. `docker/desplegar.sh` copia `docker/` desde el Mac excluyéndolo.
-3. **Imágenes.** Todas con versión fija y comprobadas para arm64 en Docker Hub (ADR-0002). Los puertos se publican solo en `10.10.10.30`.
+3. **Permisos.** `desplegar.sh` deja `~/paas` en `700` (ningún otro usuario de la VM entra) y los archivos con los permisos del repo (`644`/`755`). Los secretos ya están en `600` (`tls/mail.key`) o nunca se copian (`.env`). Antes hacía `chmod -R go-rwx` sobre todo, y los contenedores que leen sus montajes con un usuario que no es root fallaban con `Permission denied`: Roundcube (`www-data`), BIND9 (`bind`, no arrancaba) y el sincronizador de LDAP (`nobody`). Revisión de B, 2026-11-30.
+4. **Imágenes.** Todas con versión fija y comprobadas para arm64 en Docker Hub (ADR-0002). Los puertos se publican solo en `10.10.10.30`.
 
 ### OwnCloud — Estudiante B
 
