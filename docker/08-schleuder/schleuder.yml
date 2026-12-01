@@ -1,0 +1,43 @@
+# Configuración de Schleuder — Estudiante A (Fase 6). Basada en la del paquete de Debian.
+# Se copia como schleuder.base.yml; entrypoint.sh arma schleuder.yml agregando "valid_api_keys" con la clave generada en el primer arranque.
+lists_dir: /var/lib/schleuder/lists
+listlogs_dir: /var/lib/schleuder/logs
+keyword_handlers_dir: /usr/local/lib/schleuder/keyword_handlers
+filters_dir: /usr/local/lib/schleuder/filters
+log_level: warn
+# Sin servidores de llaves: las llaves de los miembros las carga el administrador
+# (lista.sh), y la demo no depende de Internet ni consulta servidores de terceros.
+vks_keyserver:
+sks_keyserver:
+superadmin: postmaster@paas.internal
+umask: 0077
+
+# Envío: directo a docker-mailserver por el 25, con STARTTLS verificado contra la raíz de nuestra CA
+# (mail.paas.internal es el alias del servidor de correo en la red paas-correo). El 25 solo acepta
+# remitentes de paas.internal desde la IP fija de este contenedor (03-email/postfix-main.cf).
+smtp_settings:
+  address: mail.paas.internal
+  port: 25
+  domain: listas.paas.internal
+  enable_starttls_auto: true
+  openssl_verify_mode: peer
+  ca_file: /etc/ssl/paas/ca.crt
+  # postscreen de docker-mailserver retrasa el saludo del 25 unos 6 s (antispam); el valor por
+  # defecto de la librería de Ruby (5 s) cortaba la conexión con Net::ReadTimeout
+  open_timeout: 15
+  read_timeout: 30
+
+database:
+  production:
+    adapter: 'sqlite3'
+    database: /var/lib/schleuder/db.sqlite
+    pragmas:
+      journal_mode: 'delete'
+    timeout: 5000
+
+# API local (solo la usa schleuder-cli dentro del contenedor, por lista.sh): no se publica
+api:
+  host: localhost
+  port: 4443
+  tls_cert_file: /var/lib/schleuder/api/certificado.pem
+  tls_key_file: /var/lib/schleuder/api/llave.pem

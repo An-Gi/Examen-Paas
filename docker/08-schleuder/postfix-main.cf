@@ -1,0 +1,30 @@
+# Postfix del contenedor de Schleuder — Estudiante A (Fase 6)
+# Recibe: docker-mailserver le reenvía el correo de @listas.paas.internal y aquí se entrega a
+# "schleuder work" (master.cf). Schleuder envía sus mensajes directamente a docker-mailserver
+# (smtp_settings de schleuder.yml), no por este Postfix.
+compatibility_level = 3.6
+myhostname = listas.paas.internal
+mydestination =
+local_recipient_maps =
+alias_maps =
+inet_interfaces = all
+inet_protocols = ipv4
+mynetworks = 127.0.0.0/8
+
+# El dominio de las listas es un "relay" que se entrega al transporte schleuder (master.cf)
+relay_domains = listas.paas.internal
+transport_maps = inline:{ { listas.paas.internal = schleuder: } }
+schleuder_destination_recipient_limit = 1
+# Lo único que envía este Postfix son los avisos de rebote al remitente (p. ej. si Schleuder falla):
+# siempre a docker-mailserver, que solo entrega dentro de paas.internal. STARTTLS verificado contra la
+# raíz de nuestra CA y el nombre mail.paas.internal.
+relayhost = [mail.paas.internal]:25
+smtp_tls_security_level = verify
+smtp_tls_CAfile = /etc/ssl/paas/ca.crt
+smtpd_recipient_restrictions = reject_unauth_destination
+
+# Igual que max_message_size_kb de las listas (10 MB)
+message_size_limit = 10485760
+smtpd_banner = $myhostname ESMTP
+biff = no
+maillog_file = /dev/stdout

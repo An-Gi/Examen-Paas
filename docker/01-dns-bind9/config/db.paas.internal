@@ -25,6 +25,8 @@ cms-k8s     IN  A      10.10.10.40
 ldap        IN  CNAME  docker01
 mail        IN  A      10.10.10.30
 webmail     IN  CNAME  docker01
+; Listas cifradas (08-schleuder, extra): el correo llega a mail y docker-mailserver lo pasa a Schleuder
+listas      IN  MX     10 mail.paas.internal.
 cloud       IN  CNAME  docker01
 ; FileServer: una jail por protocolo en files01 (FreeBSD, ADR-0003 §6, freebsd/README.md).
 ; El respaldo en Docker sigue en docker01 (10.10.10.30) sin nombre propio.

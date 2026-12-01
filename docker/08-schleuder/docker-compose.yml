@@ -1,0 +1,46 @@
+# Extra · Encrypted Mail List Server (Schleuder) — Responsable: Estudiante A (Fase 6)
+# Una lista cifrada con OpenPGP sobre el Email Server (03-email): cada miembro recibe su propia copia
+# cifrada con SU llave, y la lista tiene su propio par de llaves (los miembros le escriben cifrando a ella).
+#   usuario1 ──587──► mailserver ──25──► schleuder ──descifra, re-cifra por miembro──25──► mailserver ──► buzones
+# Requiere 03-email arriba (crea la red paas-correo) y la raíz de la CA en 03-email/tls/ca.crt.
+# Sin puertos publicados: solo docker-mailserver le habla, por la red interna.
+# Demo:  1) ./compose.sh 08-schleuder up -d --build
+#        2) bash 08-schleuder/lista.sh crear cifrada usuario1 usuario1.asc   (admin = usuario1)
+#           bash 08-schleuder/lista.sh suscribir cifrada usuario2 usuario2.asc
+#        3) Roundcube (Enigma): usuario1 escribe a cifrada@listas.paas.internal, cifrado a la llave de la lista
+#        4) usuario2 recibe el mensaje cifrado a SU llave; en el buzón (dms) solo hay "BEGIN PGP MESSAGE"
+# Imagen propia sobre Debian trixie (Schleuder 5.0.1, arm64): no existe una imagen oficial.
+services:
+  schleuder:
+    build: .
+    image: paas/schleuder:5.0.1
+    container_name: schleuder
+    hostname: listas.${DOMINIO_LAN:-paas.internal}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Costa_Rica}
+    volumes:
+      # Base de datos, llaves de las listas (privadas), registros y clave de la API
+      - schleuder_datos:/var/lib/schleuder
+      # Raíz de nuestra CA: Schleuder verifica el certificado de mail.paas.internal al enviar
+      - ../03-email/tls/ca.crt:/etc/ssl/paas/ca.crt:ro
+    networks:
+      correo:
+        # IP fija: es la única desde la que docker-mailserver acepta, por el 25 y sin usuario,
+        # remitentes de paas.internal (03-email/postfix-main.cf)
+        ipv4_address: 10.210.250.25
+    healthcheck:
+      # El proceso maestro de Postfix sigue vivo ("postfix status" escribiría en el log cada vez)
+      test: ["CMD-SHELL", "kill -0 $$(cat /var/spool/postfix/pid/master.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+networks:
+  correo:
+    name: paas-correo
+    external: true
+
+volumes:
+  schleuder_datos:
