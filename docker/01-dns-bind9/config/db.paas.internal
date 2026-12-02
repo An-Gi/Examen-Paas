@@ -2,7 +2,7 @@
 ; Incrementar el serial (AAAAMMDDNN) en CADA cambio.
 $TTL 300
 @   IN  SOA ns1.paas.internal. admin.paas.internal. (
-            2026112801 ; serial
+            2026120101 ; serial
             3600       ; refresh
             900        ; retry
             604800     ; expire
@@ -16,6 +16,7 @@ db01        IN  A      10.10.10.10
 web01       IN  A      10.10.10.20
 docker01    IN  A      10.10.10.30
 k8s01       IN  A      10.10.10.40
+files01     IN  A      10.10.10.50
 
 ; --- Servicios ---
 ns1         IN  A      10.10.10.30
@@ -25,7 +26,9 @@ ldap        IN  CNAME  docker01
 mail        IN  A      10.10.10.30
 webmail     IN  CNAME  docker01
 cloud       IN  CNAME  docker01
-; FTP y SMB siguen en docker01 hasta que el FileServer pase a FreeBSD (ADR-0003, PR #10).
-ftp         IN  CNAME  docker01
-smb         IN  CNAME  docker01
+; FileServer: una jail por protocolo en files01 (FreeBSD, ADR-0003 §6, freebsd/README.md).
+; El respaldo en Docker sigue en docker01 (10.10.10.30) sin nombre propio.
+ftp         IN  A      10.10.10.51
+smb         IN  A      10.10.10.52
+nfs         IN  A      10.10.10.53
 kuma        IN  CNAME  docker01   ; panel de apoyo, no se cuenta como servicio
