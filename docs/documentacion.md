@@ -278,6 +278,20 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 | Sincronizador con `AD_SYNC_PASSWORD=copiar-del-gestor` | Se detiene: "tiene el valor de ejemplo" |
 | Sincronizador sin `ad-ca.crt` | `falta /ad-ca/ad-ca.crt: correr una vez 'sincronizador --obtener-ca'` |
 
+**Prueba conjunta en `docker01` con el AD real (2026-12-01, A y B; capturas en el equipo):**
+
+| Prueba | Resultado |
+|---|---|
+| `docker01.ovpn` en `docker01` (`openvpn-client@docker01`) | Conectado con `10.8.0.30`; `ping 172.31.0.50` responde |
+| Instalación del AD (4 etapas) | ~25 min; LDAPS 636 abierto desde la VPN |
+| `./compose.sh 02-ldap run --rm -u root sincronizador --obtener-ca` | Raíz `PAAS-AD-CA` guardada; la huella SHA-256 coincide con la del almacén de raíces del AD |
+| `./compose.sh 02-ldap up -d` | Altas de `ana.mora` y `luis.vargas` |
+| Escritorio remoto al AD por un túnel SSH a través de `docker01` (`ssh -L 3389:172.31.0.50:3389`): usuario nuevo, cambio de apellido y usuario deshabilitado | `alta`, `cambio` y `baja` en `docker logs ldap_sincronizador` |
+
+**Problemas de la prueba conjunta:**
+1. **`tls-crypt unwrap error: packet authentication failed`** en el servidor VPN: `web01` y `docker01` tenían los `.ovpn` de pruebas anteriores. Cada `terraform apply` crea una EC2 nueva con una PKI nueva, así que los perfiles viejos dejan de servir. Se instalaron los del día y conectaron. **El día de la defensa hay que repetirlo.**
+2. **El log del AD terminó con un error en la etapa 3** (`Get-PfxCertificate: Command cannot find any of the specified files`). `certutil -ca.cert` no llegó a exportar la raíz (el servicio de la CA aún no respondía) y el script se cortó antes de la etapa 4. El AD y LDAPS sí funcionaban: solo faltaba la línea con la huella. La huella se leyó a mano con `Get-ChildItem Cert:\LocalMachine\Root`. El script ahora la lee de ese almacén y espera a que aparezca, sin depender de `certutil`.
+
 ### Correo (docker-mailserver + Roundcube) — Estudiante A
 
 `docker/03-email`: docker-mailserver 16.0.1 (Postfix para SMTP y Dovecot para IMAP) y Roundcube 1.6.22 como correo web. Son dos contenedores, pero **un** servicio del enunciado (pregunta #2). Ambas imágenes tienen arm64 (ADR-0002).
@@ -534,6 +548,22 @@ El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para
 | `curl -H 'Host: cms.examenpaas.tech' http://…/wp-login.php` | `301` → `https://cms.examenpaas.tech/wp-login.php` |
 | TLS con SNI `otro.com` | Saludo rechazado |
 | `https://cms.examenpaas.tech` con `web01` apagado | `502` con la página propia en 0,06 s |
+
+**Prueba real de extremo a extremo (2026-12-01, A y B):**
+
+| Prueba | Resultado |
+|---|---|
+| Delegación en el registro `.tech` | `NS ns1/ns2.examenpaas.tech` con *glue* `13.58.25.199` |
+| `dig +norec cms.examenpaas.tech @13.58.25.199` | Bandera `aa` (respuesta autoritativa) → `13.58.25.199` |
+| `dig cms.examenpaas.tech @1.1.1.1` y `@8.8.8.8` | `13.58.25.199`: resuelve desde Internet |
+| `make proxy` | Certificado de Let's Encrypt (emisor `YE1`, válido hasta el 2027-03-02) obtenido en la primera pasada |
+| `http://cms.examenpaas.tech/` | `301` → `https://` |
+| `https://cms.examenpaas.tech/` sin `web01` | `502` con la página propia; certificado válido (`verify=0`) |
+| `web01.ovpn` instalado (`openvpn-client@web01`) | `10.8.0.20`; desde la EC2: `ping` 3/3 (~92 ms) y HTTP `200` por el túnel |
+| `https://cms.examenpaas.tech/` con `web01` | `200`, sitio "PaaS website"; todos los enlaces en `https://cms.examenpaas.tech` |
+| Teléfono con datos móviles (sin Wi-Fi) | Sitio con candado, `/wp-admin` y redirección de HTTP a HTTPS (capturas en el equipo) |
+
+`dig +trace` desde la red de A no funcionó porque su router no deja consultar directamente a los servidores raíz; la cadena se comprobó por partes (registro `.tech` y luego nuestro BIND).
 
 ## Extras
 

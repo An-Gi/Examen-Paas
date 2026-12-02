@@ -108,9 +108,18 @@ if ($etapa -eq 3) {
     if ($cert) { break }
     Start-Sleep 10
   }
-  # Huella de la raíz: se compara con la que imprime "sincronizar.py --obtener-ca" en docker01
-  certutil -ca.cert C:\paas\PAAS-AD-CA.cer | Out-Null
-  Write-Output "Raíz PAAS-AD-CA SHA256: $((Get-PfxCertificate C:\paas\PAAS-AD-CA.cer).GetCertHashString('SHA256'))"
+  # Huella de la raíz: se compara con la que imprime "sincronizar.py --obtener-ca" en docker01.
+  # Se lee del almacén de raíces de confianza, donde AD CS la instala, y se espera a que aparezca.
+  # Antes se exportaba con "certutil -ca.cert" a un archivo: en la prueba del 2026-12-01 el servicio
+  # de la CA aún no respondía, el archivo no se creó y Get-PfxCertificate cortó el script sin llegar
+  # a la etapa 4 (el AD y LDAPS sí funcionaban; solo faltaba esta línea del log).
+  $raiz = $null
+  for ($i = 0; $i -lt 30 -and -not $raiz; $i++) {
+    $raiz = Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -match 'CN=PAAS-AD-CA' } | Select-Object -First 1
+    if (-not $raiz) { Start-Sleep 10 }
+  }
+  if ($raiz) { Write-Output "Raíz PAAS-AD-CA SHA256: $($raiz.GetCertHashString('SHA256'))" }
+  else { Write-Output "AVISO: la raíz PAAS-AD-CA no apareció en Cert:\LocalMachine\Root" }
   Pasar-A 4
 }
 Stop-Transcript | Out-Null
