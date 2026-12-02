@@ -19,10 +19,11 @@ Si algo de aquí cambia, se cambia **primero en este archivo**, en un PR, y desp
 | `web01` | 10.10.10.20 | enp0s9 | Apache + PHP + WordPress, cliente VPN | 1,5 GB | 1 | B |
 | `docker01` | 10.10.10.30 | enp0s9 | Docker Compose (8 servicios del enunciado, ADR-0003) | 3,5 GB | 2 | A + B |
 | `k8s01` | 10.10.10.40 | enp0s9 | k3s + WordPress | 3 GB | 2 | B |
+| `files01` | 10.10.10.50 | em1 | FreeBSD 15.1 · FileServer en jails: `ftp` .51, `smb` .52, `nfs` .53 ([ADR-0003 §6](decisiones/0003-alcance-servicios-respuestas-profesor.md)) | 1 GB | 1 | B |
 | EC2 `vpn` | IP elástica | ens5 | OpenVPN + Nginx reverse proxy | t3.micro | 2 | A |
 
 - VMs ARM64 ([ADR-0002](decisiones/0002-anfitriona-mac-arm64.md), comprobado en la plantilla): **`enp0s8` = NAT** (salida a Internet, ruta por defecto) y **`enp0s9` = LAN**, sin gateway. Es al revés que en x86 (`enp0s3` NAT, `enp0s8` LAN); los scripts detectan la NIC de la LAN en lugar de suponer el nombre.
-- RAM total de las VMs: 9 GB (recortada para la anfitriona de 16 GB).
+- RAM total de las VMs: 10 GB con `files01` (recortada para la anfitriona de 16 GB).
 - Rango `10.10.10.2–9`: DHCP de vmnet en `lan-paas` (el anfitrión toma `.1`). Nunca usar esas IPs como fijas. El DHCP de Docker (`07-dhcp`) **no** sirve en `lan-paas`: va en la red interna `wan-dhcp`, que se define en la F3 (ADR-0003 §3).
 - Usuario de las VMs: **`zekken`** (creado al instalar la plantilla y heredado por los clones), con acceso solo por llave SSH y `sudo`.
 
@@ -46,7 +47,7 @@ Si algo de aquí cambia, se cambia **primero en este archivo**, en un PR, y desp
 
 | Nombre interno | Apunta a | Servicio |
 |---|---|---|
-| `db01`, `web01`, `docker01`, `k8s01` | su IP | Nodos |
+| `db01`, `web01`, `docker01`, `k8s01`, `files01` | su IP | Nodos |
 | `www.paas.internal` | web01 | WordPress nativo |
 | `cms-k8s.paas.internal` | k8s01 | WordPress en Kubernetes (Ingress) |
 | `ns1`, `ldap`, `mail`, `webmail`, `cloud`, `ftp`, `smb`, `grafana`, `kuma` | docker01 | Servicios Docker |
@@ -63,11 +64,20 @@ Todos se publican **solo en `10.10.10.30`**, no en `0.0.0.0`. Así se evita, por
 | 25, 143, 465, 587, 993 | docker-mailserver | `03-email` | A |
 | 8082 | Roundcube | `03-email` | A |
 | 8080 | OwnCloud | `04-owncloud` | B |
-| 21, 30000–30009 | pure-ftpd (pasivo) | `05-ftp` | B |
-| 445 | Samba | `06-smb` | B |
-| 2049 | NFS v4 (completa el FileServer) | `06-smb` o carpeta propia, se decide en la F3 | B |
+| 21, 30000–30009 | pure-ftpd (pasivo) · **respaldo**: el FileServer real está en `files01` | `05-ftp` | B |
+| 445 | Samba · **respaldo** | `06-smb` | B |
 | 67/udp (host, solo en `wan-dhcp`) | DHCP (extra) | `07-dhcp` | B |
 | 3001 | Uptime Kuma (panel de apoyo, no se cuenta) | `extras/uptime-kuma` | B |
+
+## Puertos del FileServer en `files01` (jails de FreeBSD)
+
+Cada jail tiene su propia IP en `lan-paas`, así que los puertos son los estándar ([`freebsd/README.md`](../freebsd/README.md)).
+
+| Jail | IP | Puertos | Servicio |
+|---|---|---|---|
+| `ftp` | 10.10.10.51 | 21, 30000–30009 (pasivo) | pure-ftpd 1.0.54 |
+| `smb` | 10.10.10.52 | 445 | Samba 4.23 (SMB 3.1.1 mínimo) |
+| `nfs` | 10.10.10.53 | 2049 (y 111 rpcbind, mountd) | nfsd NFSv4 (jail VNET con la NIC `em2`) |
 
 ## Secretos
 

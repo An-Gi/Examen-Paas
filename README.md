@@ -37,8 +37,9 @@ flowchart LR
     subgraph LAN["LAN host-only 10.10.10.0/24 · paas.internal"]
       DB["db01 · 10.10.10.10<br/>MySQL 8"]
       WEB["web01 · 10.10.10.20<br/>Apache + PHP + WordPress<br/>VPN 10.8.0.20"]
-      DOCK["docker01 · 10.10.10.30<br/>BIND9 · LDAP · Email<br/>OwnCloud · FTP · SMB"]
-      K8S["k8s01 · 10.10.10.40<br/>k3s · WordPress + MySQL"]
+      DOCK["docker01 · 10.10.10.30<br/>BIND9 · LDAP · Email<br/>OwnCloud"]
+      K8S["k8s01 · 10.10.10.40<br/>k3s · WordPress (BD en db01)"]
+      FILES["files01 · 10.10.10.50 · FreeBSD<br/>jails: ftp .51 · smb .52 · nfs .53"]
     end
   end
   U -- "cms.examenpaas.tech (DNS público → EIP)" --> EC2
@@ -49,6 +50,7 @@ flowchart LR
   LAP --> WEB
   LAP --> DOCK
   LAP --> K8S
+  WEB -- "FTP · SMB · NFS" --> FILES
 ```
 
 Fuente editable del diagrama: [`docs/diagramas/red.mmd`](docs/diagramas/red.mmd). Decisiones: [`docs/decisiones/`](docs/decisiones/).
@@ -67,6 +69,7 @@ Fuente editable del diagrama: [`docs/diagramas/red.mmd`](docs/diagramas/red.mmd)
 │   ├── 03-email       A        06-smb       B
 │   ├── 07-dhcp        B (extra)  08-schleuder A (extra) ........ Fase 6 (+10 %, ADR-0003)
 │   └── extras/        uptime-kuma: panel de apoyo, no se cuenta
+├── freebsd/         B · FileServer (FTP, SMB, NFS) en jails ...... Fase 3
 ├── k8s/             B · WordPress en k3s ......................... Fase 4 (10 %)
 ├── dns-publico/     A · Registro público y verificación .......... Fase 5 (10 %)
 ├── scripts/         Utilidades: entorno, VMs, bitácora, commits

@@ -10,9 +10,9 @@ Todos corren en `docker01` (10.10.10.30). Los puertos se publican **solo en esa 
 | 2 | `02-ldap` | Linux Domain Controller · LDAP, sincronizado con AD (EC2) | A | Usuario nuevo en el AD → aparece en OpenLDAP (`docker logs ldap_sincronizador`) | 🟨 probado contra el AD real; en `docker01` falta la prueba conjunta con el AD y la VPN |
 | 3 | `03-email` | Email Server | A | Correo de usuario1 a usuario2 por Roundcube | ✅ probado en `docker01` con la CA real |
 | 4 | `04-owncloud` | OwnCloud | B | Login y subida de un archivo | ✅ |
-| 5 | `05-ftp` | FileServer · FTP | B | `rclone mount` en otra VM (`probar-montajes.sh ftp`) | ✅ |
-| 6 | `06-smb` | FileServer · SMB | B | `mount -t cifs` en otra VM (`probar-montajes.sh smb`) | ✅ |
-| 6b | NFS (F3) | FileServer · NFS | B | `mount -t nfs` en otra VM (completa el FileServer, no cuenta aparte) | ⬜ |
+| 5 | `05-ftp` | Respaldo del FileServer · FTP | B | `SERVIDOR=10.10.10.30 probar-montajes.sh ftp` | ✅ respaldo (no se cuenta, C1) |
+| 6 | `06-smb` | Respaldo del FileServer · SMB | B | `SERVIDOR=10.10.10.30 probar-montajes.sh smb` | ✅ respaldo (no se cuenta, C1) |
+| — | [`freebsd/`](../freebsd/README.md) | **FileServer · FTP + SMB + NFS en jails de FreeBSD** (`files01`) | B | `probar-montajes.sh todos` desde `web01` | ✅ los tres montajes probados (2026-12-01) |
 | 7 | `07-dhcp` (hoy `90-respaldo-dhcp`) | DHCP · DHCPD (extra) | B | Una VM en `wan-dhcp` recibe IP | ⬜ |
 | 8 | `08-schleuder` | Encrypted Mail List · Schleuder (extra) | A | Correo cifrado a la lista llega re-cifrado a cada miembro | ⬜ |
 | — | `extras/uptime-kuma` | Panel de apoyo (no se cuenta como servicio) | B | Todos los servicios en verde | ⬜ |

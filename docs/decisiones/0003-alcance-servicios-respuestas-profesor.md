@@ -100,6 +100,8 @@ El enunciado pide "un servicio de DNS con zonas para el dominio seleccionado, ut
   - `nfs`: servidor NFSv4. **Hay que verificarlo primero:** el servidor NFS dentro de una jail requiere una jail VNET con `allow.nfsd` (FreeBSD 13.3/14.1 o posterior). Si no funciona, `nfsd` corre en el anfitrión `files01` y se exporta la carpeta de una jail. Esa limitación se documenta en la §6.
 - **Pruebas de la demo:** `probar-montajes.sh` (de `docker/`) se adapta a las IPs de las jails y monta desde `web01` los tres protocolos: `rclone mount` (FTP), `mount -t cifs` (SMB) y `mount -t nfs` (NFS). `jls` en `files01` muestra las tres jails.
 - **Primer paso (spike de ≤ 1 h):** comprobar que FreeBSD aarch64 arranca en VirtualBox 7.2 sobre Apple Silicon y ve la red `lan-paas`. Hasta ahora no se ha probado (ADR-0002). Si falla, la alternativa es UTM (QEMU), aunque falta verificar que quede en la misma red que las VMs de VirtualBox.
+  - **Resultado (2026-12-01): funciona.** FreeBSD 15.1-RELEASE arm64 arranca e instala en VirtualBox 7.2, ve `lan-paas` y sale a Internet por el NAT. `files01` = `10.10.10.50` y las jails `.51`–`.53`. El kernel trae VNET y `allow.nfsd`, así que la jail de NFS es viable. Detalle en [`freebsd/README.md`](../../freebsd/README.md).
+  - **Jails (2026-12-01): funcionan.** `ftp` (.51) y `smb` (.52) con alias en `em1`; `nfs` (.53) en una jail VNET con su propia NIC (`em2`), así que no hizo falta el plan B de `nfsd` en el anfitrión. Los tres protocolos se montaron desde `web01` con `probar-montajes.sh todos`. `docker/05-ftp` y `docker/06-smb` quedan como respaldo; falta moverlos a `90-respaldo-*`.
 
 ### 7. Active Directory y sincronización con el LDAP (C3), A
 
@@ -139,7 +141,7 @@ El enunciado pide "un servicio de DNS con zonas para el dominio seleccionado, ut
   - A → B: Schleuder necesita las cuentas de correo de los miembros de la lista.
   - A → B: si el AD va en la EC2, decir cómo llega `docker01` a la VPN (cliente propio o ruta por `web01`).
 - **Riesgos que quedan:**
-  - FreeBSD aarch64 en VirtualBox sobre Apple Silicon no se ha probado (spike de §6).
+  - ~~FreeBSD aarch64 en VirtualBox sobre Apple Silicon no se ha probado (spike de §6).~~ Resuelto el 2026-12-01: funciona.
   - El servidor NFS dentro de una jail depende de la versión de FreeBSD y de VNET (§6).
   - Puede que no haya Windows Server ARM64 utilizable, y la EC2 Windows consume presupuesto (§7).
   - El profesor podría no aceptar Samba como AD, si se llega al plan C.

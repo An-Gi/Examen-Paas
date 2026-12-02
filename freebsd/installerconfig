@@ -1,0 +1,49 @@
+PARTITIONS=da0
+DISTRIBUTIONS="kernel.txz base.txz"
+export nonInteractive="YES"
+
+#!/bin/sh
+# Post-instalacion de files01 (corre dentro del sistema nuevo). Responsable: Estudiante B (F3)
+# instalar-por-consola.sh cambia @LLAVES@ por las llaves publicas de ~zekken/.ssh/authorized_keys de db01.
+# Sin tildes a proposito: el archivo se escribe en la consola con VBoxManage keyboardputstring.
+sysrc hostname=files01.paas.internal
+sysrc ifconfig_em0=DHCP
+sysrc ifconfig_em1="inet 10.10.10.50/24"
+sysrc sshd_enable=YES
+sysrc dumpdev=NO
+# DNS fijo en el reenviador del NAT de VirtualBox (mismo motivo que scripts/vm/dns-nat.sh)
+cat > /etc/dhclient.conf <<'X'
+interface "em0" {
+  supersede domain-name-servers 10.0.2.3;
+  supersede domain-name "paas.internal";
+}
+X
+cat >> /etc/hosts <<'X'
+10.10.10.1  anfitrion.paas.internal anfitrion
+10.10.10.10 db01.paas.internal db01
+10.10.10.20 web01.paas.internal web01 www.paas.internal
+10.10.10.30 docker01.paas.internal docker01
+10.10.10.40 k8s01.paas.internal k8s01
+10.10.10.50 files01.paas.internal files01
+X
+# Sin clave al crearlo: se le pone con passwd en el primer ingreso (README)
+pw useradd zekken -m -G wheel -s /bin/sh -c "Usuario del examen" -w none
+install -d -o zekken -g zekken -m 700 /home/zekken/.ssh
+cat > /home/zekken/.ssh/authorized_keys <<'K'
+@LLAVES@
+K
+chown zekken:zekken /home/zekken/.ssh/authorized_keys; chmod 600 /home/zekken/.ssh/authorized_keys
+# Solo llave por SSH
+cat >> /etc/ssh/sshd_config <<'X'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+X
+echo "nameserver 10.0.2.3" > /etc/resolv.conf
+if env ASSUME_ALWAYS_YES=yes pkg bootstrap -f && pkg install -y sudo; then
+  echo '%wheel ALL=(ALL:ALL) ALL' > /usr/local/etc/sudoers.d/wheel
+  chmod 440 /usr/local/etc/sudoers.d/wheel
+  echo "SUDO OK" > /root/instalacion.log
+else
+  echo "SUDO FALLO" > /root/instalacion.log
+fi
