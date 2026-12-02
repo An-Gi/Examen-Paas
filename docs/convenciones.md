@@ -20,11 +20,13 @@ Si algo de aquí cambia, se cambia **primero en este archivo**, en un PR, y desp
 | `docker01` | 10.10.10.30 | enp0s9 | Docker Compose (8 servicios del enunciado, ADR-0003) | 3,5 GB | 2 | A + B |
 | `k8s01` | 10.10.10.40 | enp0s9 | k3s + WordPress | 3 GB | 2 | B |
 | `files01` | 10.10.10.50 | em1 | FreeBSD 15.1 · FileServer en jails: `ftp` .51, `smb` .52, `nfs` .53 ([ADR-0003 §6](decisiones/0003-alcance-servicios-respuestas-profesor.md)) | 1 GB | 1 | B |
+| `cliente-dhcp` | 10.10.20.100–150 (DHCP) | enp0s8 (única NIC, en `wan-dhcp`) | Cliente de la demo del DHCP extra; sin NAT ni `lan-paas` | 512 MB | 1 | B |
 | EC2 `vpn` | IP elástica | ens5 | OpenVPN + Nginx reverse proxy | t3.micro | 2 | A |
 
 - VMs ARM64 ([ADR-0002](decisiones/0002-anfitriona-mac-arm64.md), comprobado en la plantilla): **`enp0s8` = NAT** (salida a Internet, ruta por defecto) y **`enp0s9` = LAN**, sin gateway. Es al revés que en x86 (`enp0s3` NAT, `enp0s8` LAN); los scripts detectan la NIC de la LAN en lugar de suponer el nombre.
-- RAM total de las VMs: 10 GB con `files01` (recortada para la anfitriona de 16 GB).
-- Rango `10.10.10.2–9`: DHCP de vmnet en `lan-paas` (el anfitrión toma `.1`). Nunca usar esas IPs como fijas. El DHCP de Docker (`07-dhcp`) **no** sirve en `lan-paas`: va en la red interna `wan-dhcp`, que se define en la F3 (ADR-0003 §3).
+- RAM total de las VMs: 10 GB con `files01`, 10,5 GB con `cliente-dhcp` (recortada para la anfitriona de 16 GB; `cliente-dhcp` solo se enciende para la demo del DHCP).
+- Rango `10.10.10.2–9`: DHCP de vmnet en `lan-paas` (el anfitrión toma `.1`). Nunca usar esas IPs como fijas. El DHCP de Docker (`07-dhcp`) **no** sirve en `lan-paas`: va en la red interna `wan-dhcp` (ADR-0003 §3).
+- Red interna **`wan-dhcp`** (`intnet` de VirtualBox, sin DHCP propio): `10.10.20.0/24`. `docker01` es `10.10.20.1` (NIC 3, `enp0s10`, IP fija) y dhcpd reparte `10.10.20.100–150` con puerta de enlace `.1` y DNS `10.10.10.30`. Detalle en [`docker/07-dhcp/README.md`](../docker/07-dhcp/README.md).
 - Usuario de las VMs: **`zekken`** (creado al instalar la plantilla y heredado por los clones), con acceso solo por llave SSH y `sudo`.
 
 ## Red VPN
@@ -66,7 +68,7 @@ Todos se publican **solo en `10.10.10.30`**, no en `0.0.0.0`. Así se evita, por
 | 8080 | OwnCloud | `04-owncloud` | B |
 | 21, 30000–30009 | pure-ftpd (pasivo) · **respaldo**, apagado: el FileServer real está en `files01` | `90-respaldo-ftp` | B |
 | 445 | Samba · **respaldo**, apagado | `90-respaldo-smb` | B |
-| 67/udp (host, solo en `wan-dhcp`) | DHCP (extra) | `07-dhcp` | B |
+| 67/udp (host, solo en `enp0s10`, red `wan-dhcp`) | DHCP (extra) | `07-dhcp` | B |
 | 3001 | Uptime Kuma (panel de apoyo, no se cuenta) | `extras/uptime-kuma` | B |
 
 ## Puertos del FileServer en `files01` (jails de FreeBSD)
