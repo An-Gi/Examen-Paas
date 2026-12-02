@@ -39,8 +39,14 @@ ssh -J zekken@10.10.10.30 zekken@10.10.20.100 \
   'ip -4 -br addr; ip route; resolvectl query web01.paas.internal'      # IP, ruta y DNS que dio el DHCP
 ```
 
-Para que el log muestre el nombre del cliente en lugar del de la plantilla (opcional, una vez):
-`ssh -t -J zekken@10.10.10.30 zekken@10.10.20.100 'sudo hostnamectl set-hostname cliente-dhcp && sudo networkctl renew enp0s8'`.
+El clon nace con el nombre de la plantilla (`ubuntu2604-plantilla`). Para que el log muestre `cliente-dhcp` (una vez, ya hecho el 2026-12-01):
+
+```bash
+ssh -t -J zekken@10.10.10.30 zekken@10.10.20.100 'sudo hostnamectl set-hostname cliente-dhcp'
+VBoxManage controlvm cliente-dhcp acpipowerbutton    # y después: VBoxManage startvm cliente-dhcp --type headless
+```
+
+`networkctl renew` no alcanza: la renovación sigue mandando el nombre viejo, porque `systemd-networkd` lo toma al arrancar el cliente DHCP. Al reiniciar, el DORA nuevo ya lleva `cliente-dhcp`.
 
 **Resultado (2026-12-01):**
 
@@ -55,6 +61,7 @@ Para que el log muestre el nombre del cliente en lugar del de la plantilla (opci
 | DNS en el cliente | Servidor `10.10.10.30`; `web01.paas.internal` → `10.10.10.20` y PTR de `10.10.10.50` → `files01` |
 | `ping 10.10.10.30` desde el cliente | 0 % de pérdida |
 | SSH al cliente | Por salto: `ssh -J zekken@10.10.10.30 zekken@10.10.20.100` |
+| Nombre del cliente | Después de `hostnamectl` y reiniciar: `DHCPOFFER on 10.10.20.100 to … (cliente-dhcp)` y `DHCPACK … (cliente-dhcp)` |
 
 ## Problemas y decisiones
 
