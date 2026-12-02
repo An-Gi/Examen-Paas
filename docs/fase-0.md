@@ -168,7 +168,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 # macOS + Apple Silicon (ADR-0002)
 VM=ubuntu2604-plantilla; ISO=~/Downloads/ubuntu-26.04-live-server-arm64.iso
 VBoxManage createvm --name $VM --platform-architecture arm --ostype Ubuntu_arm64 --register
-VBoxManage modifyvm $VM --memory 2048 --cpus 2 --nic1 nat --nic2 hostonlynet --host-only-net2 lan-paas
+VBoxManage modifyvm $VM --memory 2048 --cpus 2 --nic1 nat --nic2 hostonlynet --host-only-net2 lan-paas \
+  --audio-enabled off   # con audio, VirtualBox se cae al cambiar la salida de audio del Mac (proyector)
 DIR="$(VBoxManage showvminfo $VM --machinereadable | grep ^CfgFile | cut -d'"' -f2 | xargs dirname)"
 VBoxManage createmedium disk --filename "$DIR/$VM.vdi" --size 25600
 VBoxManage storagectl $VM --name SATA --add sata --controller IntelAhci

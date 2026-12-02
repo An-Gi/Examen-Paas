@@ -22,3 +22,4 @@
 | 2026-11-30 | DNS de las VMs fijo en el reenviador del NAT de VirtualBox (dns-nat.sh), con pruebas tras reiniciar | 0.33 | F0 |
 | 2026-11-30 | Revisión del PR #13 (LDAP + AD): conflictos, permisos en docker01, borrado masivo del sincronizador y subredes | 1.5 | F3 |
 | 2026-12-01 | FileServer en FreeBSD: spike de files01 (15.1 arm64), jails ftp/smb/nfs y montajes probados desde web01 | 2.0 | F3 |
+| 2026-12-02 | Chequeo previo a la defensa (chequeo-previo.sh), guion con 6 VMs y audio apagado en las VMs (caída de VBox) | 0.5 | F7 |
