@@ -84,7 +84,7 @@ pw -R "$R" groupshow ftpusers >/dev/null 2>&1 || pw -R "$R" groupadd ftpusers -g
 pw -R "$R" usershow ftpusers >/dev/null 2>&1 || \
   pw -R "$R" useradd ftpusers -u $UID_DATOS -g ftpusers -d /nonexistent -s /usr/sbin/nologin -c "Dueno de los archivos FTP"
 install -d -o $UID_DATOS -g $UID_DATOS -m 755 "$R/srv/ftp"
-# Mismas banderas que docker/05-ftp/pureftpd.flags. La jail tiene su propia IP (10.10.10.51), así
+# Mismas banderas que docker/90-respaldo-ftp/pureftpd.flags. La jail tiene su propia IP (10.10.10.51), así
 # que el puerto 21 y el modo pasivo usan esa IP sin traducir nada (en Docker hacía falta PASSIVE_IP).
 cat > "$R/usr/local/etc/pure-ftpd.conf" <<'EOF'
 # pure-ftpd en la jail ftp de files01 — generado por freebsd/crear-jails.sh
@@ -114,7 +114,7 @@ pw -R "$R" usershow "$SMB_USER" >/dev/null 2>&1 || \
   pw -R "$R" useradd "$SMB_USER" -u $UID_DATOS -g "$SMB_USER" -d /nonexistent -s /usr/sbin/nologin -c "Usuario SMB"
 install -d -o $UID_DATOS -g $UID_DATOS -m 770 "$R/srv/compartido"
 mkdir -p "$R/var/db/samba4/private" "$R/var/log/samba4" "$R/var/run/samba4/fd"
-# Igual que docker/06-smb: recurso "compartido", solo TCP 445 (sin NetBIOS) y SMB 3.1.1 como mínimo
+# Igual que docker/90-respaldo-smb: recurso "compartido", solo TCP 445 (sin NetBIOS) y SMB 3.1.1 como mínimo
 cat > "$R/usr/local/etc/smb4.conf" <<EOF
 # Samba en la jail smb de files01 — generado por freebsd/crear-jails.sh
 [global]

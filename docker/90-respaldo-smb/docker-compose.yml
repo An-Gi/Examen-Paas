@@ -1,12 +1,15 @@
-# Servicio 6/6 · FileServer SMB (Samba) — Responsable: Estudiante B (Fase 3)
-# Demo ("punto de montaje en un cliente Linux", desde web01 o db01):
-#   bash ~/paas/docker/probar-montajes.sh smb
+# RESPALDO del FileServer · SMB (Samba) — Responsable: Estudiante B (Fase 3)
+# El FileServer que se presenta está en FreeBSD con jails (files01, freebsd/README.md): el profesor
+# pidió FreeBSD (consulta C1, ADR-0003). Solo se levanta si las jails fallan; perfil "respaldo":
+#   ./compose.sh 90-respaldo-smb --profile respaldo up -d
+# Prueba desde web01:  sudo SERVIDOR=10.10.10.30 bash ~/paas/docker/probar-montajes.sh smb
 # SMB 2/3 va todo por TCP 445 (SMB directo sobre TCP). El 139 (NetBIOS) es de SMB1 y no se publica.
 services:
   samba:
     image: dockurr/samba:4.23.10
     container_name: samba
-    restart: unless-stopped
+    profiles: ["respaldo"]
+    restart: "no"
     environment:
       NAME: compartido                       # nombre del recurso: //10.10.10.30/compartido
       USER: ${SMB_USER:?definir en docker/.env}

@@ -10,8 +10,8 @@ Todos corren en `docker01` (10.10.10.30). Los puertos se publican **solo en esa 
 | 2 | `02-ldap` | Linux Domain Controller · LDAP, sincronizado con AD (EC2) | A | Usuario nuevo en el AD → aparece en OpenLDAP (`docker logs ldap_sincronizador`) | 🟨 probado contra el AD real; en `docker01` falta la prueba conjunta con el AD y la VPN |
 | 3 | `03-email` | Email Server | A | Correo de usuario1 a usuario2 por Roundcube | ✅ probado en `docker01` con la CA real |
 | 4 | `04-owncloud` | OwnCloud | B | Login y subida de un archivo | ✅ |
-| 5 | `05-ftp` | Respaldo del FileServer · FTP | B | `SERVIDOR=10.10.10.30 probar-montajes.sh ftp` | ✅ respaldo (no se cuenta, C1) |
-| 6 | `06-smb` | Respaldo del FileServer · SMB | B | `SERVIDOR=10.10.10.30 probar-montajes.sh smb` | ✅ respaldo (no se cuenta, C1) |
+| — | `90-respaldo-ftp` | Respaldo del FileServer · FTP (perfil `respaldo`) | B | `SERVIDOR=10.10.10.30 probar-montajes.sh ftp` | ✅ respaldo, apagado (no se cuenta, C1) |
+| — | `90-respaldo-smb` | Respaldo del FileServer · SMB (perfil `respaldo`) | B | `SERVIDOR=10.10.10.30 probar-montajes.sh smb` | ✅ respaldo, apagado (no se cuenta, C1) |
 | — | [`freebsd/`](../freebsd/README.md) | **FileServer · FTP + SMB + NFS en jails de FreeBSD** (`files01`) | B | `probar-montajes.sh todos` desde `web01` | ✅ los tres montajes probados (2026-12-01) |
 | 7 | `07-dhcp` (hoy `90-respaldo-dhcp`) | DHCP · DHCPD (extra) | B | Una VM en `wan-dhcp` recibe IP | ⬜ |
 | 8 | `08-schleuder` | Encrypted Mail List · Schleuder (extra) | A | Correo cifrado a la lista llega re-cifrado a cada miembro | ⬜ |
@@ -48,7 +48,6 @@ sudo bash ~/paas/scripts/vm/ajustes-demo.sh     # swap y sin actualizaciones aut
 sudo bash ~/paas/docker/instalar-docker.sh      # Docker oficial + Compose; zekken al grupo docker
 bash ~/paas/docker/generar-env.sh               # .env con contraseñas aleatorias -> pasarlas al gestor
 ./compose.sh 04-owncloud up -d                  # y así cada servicio
-bash 05-ftp/crear-usuario.sh                    # usuario virtual de FTP, después del up de 05-ftp
 bash 03-email/crear-cuentas.sh                  # cuentas de correo, ANTES del up de 03-email
 # El certificado del correo lo firma B en su Mac antes del desplegar.sh:
 #   bash ca/scripts/ca.sh csr mail && bash ca/scripts/ca.sh firmar mail && bash docker/03-email/preparar-tls.sh

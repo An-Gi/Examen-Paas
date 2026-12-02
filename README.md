@@ -65,8 +65,8 @@ Fuente editable del diagrama: [`docs/diagramas/red.mmd`](docs/diagramas/red.mmd)
 ├── ansible/         A · Roles openvpn y nginx_proxy .............. Fases 2 y 5
 ├── docker/          A+B · 6 servicios Docker Compose ............. Fase 3 (30 %)
 │   ├── 01-dns-bind9   A        04-owncloud  B
-│   ├── 02-ldap        A        05-ftp       B
-│   ├── 03-email       A        06-smb       B
+│   ├── 02-ldap        A        90-respaldo-ftp, -smb, -dhcp  B
+│   ├── 03-email       A
 │   ├── 07-dhcp        B (extra)  08-schleuder A (extra) ........ Fase 6 (+10 %, ADR-0003)
 │   └── extras/        uptime-kuma: panel de apoyo, no se cuenta
 ├── freebsd/         B · FileServer (FTP, SMB, NFS) en jails ...... Fase 3

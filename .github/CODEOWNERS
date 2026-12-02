@@ -17,7 +17,8 @@
 /k8s/                 @AleQuesada2012
 /scripts/vm/          @AleQuesada2012
 /docker/04-owncloud/  @AleQuesada2012
-/docker/05-ftp/       @AleQuesada2012
-/docker/06-smb/       @AleQuesada2012
+/docker/90-respaldo-ftp/ @AleQuesada2012
+/docker/90-respaldo-smb/ @AleQuesada2012
+/freebsd/             @AleQuesada2012
 /docker/90-respaldo-dhcp/ @AleQuesada2012
 /docker/extras/uptime-kuma/ @AleQuesada2012

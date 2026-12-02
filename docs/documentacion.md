@@ -370,14 +370,14 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 
 ### FTP (pure-ftpd) — Estudiante B
 
-> **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-en-freebsd-con-jails-ftp-smb-y-nfs--estudiante-b)). Esta versión en Docker se conserva como respaldo y su configuración se reutilizó en las jails.
+> **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-en-freebsd-con-jails-ftp-smb-y-nfs--estudiante-b)). Esta versión en Docker se conserva como respaldo, apagado (perfil `respaldo`), y su configuración se reutilizó en las jails.
 
-`docker/05-ftp`: pure-ftpd 1.0.54 (`crazymax/pure-ftpd`; `stilliard/pure-ftpd` no tiene arm64).
+`docker/90-respaldo-ftp` (antes `05-ftp`): pure-ftpd 1.0.54 (`crazymax/pure-ftpd`; `stilliard/pure-ftpd` no tiene arm64).
 
 - **Dos conexiones.** FTP usa una conexión de **control** (puerto 21; dentro del contenedor, 2100) y otra de **datos**.
   - En modo **pasivo**, el servidor anuncia una IP y un puerto, y el cliente abre la conexión de datos hacia ellos.
   - Por eso se publica el rango `30000–30009` y se fuerza `PASSIVE_IP=10.10.10.30`. Sin eso, el contenedor anunciaría su IP interna de Docker (`172.x`) y el cliente no podría conectarse.
-- **Usuarios virtuales** (`AUTH_METHOD=puredb`): `ftpuser` existe solo para FTP, no en el sistema. `05-ftp/crear-usuario.sh` lo crea con `pure-pw useradd` (UID/GID 1000), tomando la contraseña de `.env` por la entrada estándar.
+- **Usuarios virtuales** (`AUTH_METHOD=puredb`): `ftpuser` existe solo para FTP, no en el sistema. `90-respaldo-ftp/crear-usuario.sh` lo crea con `pure-pw useradd` (UID/GID 1000), tomando la contraseña de `.env` por la entrada estándar.
 - **Banderas** (`pureftpd.flags`):
   - Cada usuario queda encerrado en su carpeta (`--chrooteveryone`). No hay anónimos, no se resuelven nombres, y no se pueden escribir archivos ocultos.
   - El "modo seguro" de la imagen se apagó porque incluye `--norename`, que rompe `mv` en el punto de montaje.
@@ -394,7 +394,7 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 
 > **Respaldo**, como el FTP en Docker.
 
-`docker/06-smb`: Samba 4.23.10 (`dockurr/samba`). Recurso `//10.10.10.30/compartido` (volumen `smb_data`), con usuario `smbuser` y archivos con UID/GID 1000.
+`docker/90-respaldo-smb` (antes `06-smb`): Samba 4.23.10 (`dockurr/samba`). Recurso `//10.10.10.30/compartido` (volumen `smb_data`), con usuario `smbuser` y archivos con UID/GID 1000.
 
 - **Solo el TCP 445.** SMB 2/3 va directo sobre TCP; el 139 es NetBIOS (SMB1) y no se publica.
 - **Montaje:** `docker/probar-montajes.sh smb` en `web01` monta el recurso en `/mnt/smb` con `mount -t cifs`, dialecto **3.1.1** (el más nuevo, con firma y cifrado). Las credenciales van en un archivo temporal (600) que se borra después de montar.

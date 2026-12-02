@@ -64,8 +64,8 @@ Todos se publican **solo en `10.10.10.30`**, no en `0.0.0.0`. Así se evita, por
 | 25, 143, 465, 587, 993 | docker-mailserver | `03-email` | A |
 | 8082 | Roundcube | `03-email` | A |
 | 8080 | OwnCloud | `04-owncloud` | B |
-| 21, 30000–30009 | pure-ftpd (pasivo) · **respaldo**: el FileServer real está en `files01` | `05-ftp` | B |
-| 445 | Samba · **respaldo** | `06-smb` | B |
+| 21, 30000–30009 | pure-ftpd (pasivo) · **respaldo**, apagado: el FileServer real está en `files01` | `90-respaldo-ftp` | B |
+| 445 | Samba · **respaldo**, apagado | `90-respaldo-smb` | B |
 | 67/udp (host, solo en `wan-dhcp`) | DHCP (extra) | `07-dhcp` | B |
 | 3001 | Uptime Kuma (panel de apoyo, no se cuenta) | `extras/uptime-kuma` | B |
 
