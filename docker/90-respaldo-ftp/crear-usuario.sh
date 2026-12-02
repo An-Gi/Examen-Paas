@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Crea (o actualiza la contraseña de) el usuario virtual FTP — Estudiante B (Fase 3)
-# Uso (en docker01, con el servicio arriba):  bash ~/paas/docker/05-ftp/crear-usuario.sh
+# Uso (en docker01, con el respaldo arriba):  bash ~/paas/docker/90-respaldo-ftp/crear-usuario.sh
 # Toma FTP_USER y FTP_PASSWORD de docker/.env: la contraseña no se escribe ni se muestra.
 set -euo pipefail
 cd "$(dirname "$0")/.."

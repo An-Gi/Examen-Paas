@@ -13,8 +13,9 @@ flowchart LR
     subgraph LAN["LAN host-only 10.10.10.0/24 · paas.internal"]
       DB["db01 · 10.10.10.10<br/>MySQL 8"]
       WEB["web01 · 10.10.10.20<br/>Apache + PHP + WordPress<br/>HTTP :80 · HTTPS :443 (CA propia)<br/>VPN 10.8.0.20"]
-      DOCK["docker01 · 10.10.10.30<br/>BIND9 · OpenLDAP · Email<br/>OwnCloud · FTP · SMB<br/>extras: Grafana · Uptime Kuma"]
-      K8S["k8s01 · 10.10.10.40<br/>k3s · Traefik<br/>WordPress + MySQL"]
+      DOCK["docker01 · 10.10.10.30<br/>BIND9 · OpenLDAP · Email<br/>OwnCloud"]
+      K8S["k8s01 · 10.10.10.40<br/>k3s · Traefik<br/>WordPress (BD en db01)"]
+      FILES["files01 · 10.10.10.50 · FreeBSD<br/>jails: ftp .51 · smb .52 · nfs .53"]
     end
   end
   U -- "1 · resuelve" --> DNSP
@@ -25,5 +26,6 @@ flowchart LR
   WEB -- "MySQL 3306" --> DB
   LAP --> WEB
   LAP --> DOCK
+  WEB -- "FTP · SMB · NFS" --> FILES
   LAP --> K8S
   DOCK -. "DNS interno" .-> WEB

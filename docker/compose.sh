@@ -4,14 +4,16 @@
 #   ./compose.sh <carpeta> <comando de compose...>
 #   ./compose.sh 01-dns-bind9 up -d
 #   ./compose.sh 04-owncloud logs -f
-#   ./compose.sh todos up -d          # los 6 servicios calificables
+#   ./compose.sh todos up -d          # los servicios del enunciado en Docker (ADR-0003)
+#   ./compose.sh 90-respaldo-ftp --profile respaldo up -d   # un respaldo (no está en "todos")
 #   ./compose.sh todos ps
 set -euo pipefail
 cd "$(dirname "$0")"
 
 [[ -f .env ]] || { echo "Falta docker/.env  ->  cp .env.example .env"; exit 1; }
 
-SERVICIOS=(01-dns-bind9 02-ldap 03-email 04-owncloud 05-ftp 06-smb)
+# 07-dhcp y 08-schleuder se suman cuando existan. FTP y SMB ya no: el FileServer está en files01.
+SERVICIOS=(01-dns-bind9 02-ldap 03-email 04-owncloud)
 objetivo="${1:?Uso: ./compose.sh <carpeta|todos> <comando...>}"
 shift
 

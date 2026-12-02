@@ -1,7 +1,10 @@
-# Servicio 5/6 · FileServer FTP (pure-ftpd) — Responsable: Estudiante B (Fase 3)
-# Demo ("punto de montaje en un cliente Linux", desde web01 o db01):
-#   bash ~/paas/docker/probar-montajes.sh ftp
-# El usuario virtual se crea una vez:  bash docker/05-ftp/crear-usuario.sh   (en docker01)
+# RESPALDO del FileServer · FTP (pure-ftpd) — Responsable: Estudiante B (Fase 3)
+# El FileServer que se presenta está en FreeBSD con jails (files01, freebsd/README.md): el profesor
+# pidió FreeBSD (consulta C1, ADR-0003). Este servicio solo se levanta si las jails fallan, y está
+# bajo el perfil "respaldo", así que `./compose.sh todos up -d` NO lo levanta. En docker01:
+#   ./compose.sh 90-respaldo-ftp --profile respaldo up -d
+#   bash 90-respaldo-ftp/crear-usuario.sh        # usuario virtual (el volumen arranca vacío)
+# Prueba desde web01:  sudo SERVIDOR=10.10.10.30 bash ~/paas/docker/probar-montajes.sh ftp
 #
 # FTP usa dos conexiones: control (21) y datos. En modo PASIVO el cliente abre la de datos hacia
 # un puerto que el servidor anuncia: por eso se publica el rango 30000-30009 y se fuerza la IP
@@ -10,7 +13,8 @@ services:
   ftp:
     image: crazymax/pure-ftpd:1.0.54   # stilliard/pure-ftpd no tiene arm64 (ADR-0002)
     container_name: ftp
-    restart: unless-stopped
+    profiles: ["respaldo"]
+    restart: "no"
     environment:
       TZ: ${TZ:-America/Costa_Rica}
       AUTH_METHOD: puredb          # usuarios virtuales en /data/pureftpd.pdb, no del sistema

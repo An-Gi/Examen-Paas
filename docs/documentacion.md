@@ -370,12 +370,14 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 
 ### FTP (pure-ftpd) — Estudiante B
 
-`docker/05-ftp`: pure-ftpd 1.0.54 (`crazymax/pure-ftpd`; `stilliard/pure-ftpd` no tiene arm64).
+> **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-en-freebsd-con-jails-ftp-smb-y-nfs--estudiante-b)). Esta versión en Docker se conserva como respaldo, apagado (perfil `respaldo`), y su configuración se reutilizó en las jails.
+
+`docker/90-respaldo-ftp` (antes `05-ftp`): pure-ftpd 1.0.54 (`crazymax/pure-ftpd`; `stilliard/pure-ftpd` no tiene arm64).
 
 - **Dos conexiones.** FTP usa una conexión de **control** (puerto 21; dentro del contenedor, 2100) y otra de **datos**.
   - En modo **pasivo**, el servidor anuncia una IP y un puerto, y el cliente abre la conexión de datos hacia ellos.
   - Por eso se publica el rango `30000–30009` y se fuerza `PASSIVE_IP=10.10.10.30`. Sin eso, el contenedor anunciaría su IP interna de Docker (`172.x`) y el cliente no podría conectarse.
-- **Usuarios virtuales** (`AUTH_METHOD=puredb`): `ftpuser` existe solo para FTP, no en el sistema. `05-ftp/crear-usuario.sh` lo crea con `pure-pw useradd` (UID/GID 1000), tomando la contraseña de `.env` por la entrada estándar.
+- **Usuarios virtuales** (`AUTH_METHOD=puredb`): `ftpuser` existe solo para FTP, no en el sistema. `90-respaldo-ftp/crear-usuario.sh` lo crea con `pure-pw useradd` (UID/GID 1000), tomando la contraseña de `.env` por la entrada estándar.
 - **Banderas** (`pureftpd.flags`):
   - Cada usuario queda encerrado en su carpeta (`--chrooteveryone`). No hay anónimos, no se resuelven nombres, y no se pueden escribir archivos ocultos.
   - El "modo seguro" de la imagen se apagó porque incluye `--norename`, que rompe `mv` en el punto de montaje.
@@ -390,7 +392,9 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 
 ### SMB (Samba) — Estudiante B
 
-`docker/06-smb`: Samba 4.23.10 (`dockurr/samba`). Recurso `//10.10.10.30/compartido` (volumen `smb_data`), con usuario `smbuser` y archivos con UID/GID 1000.
+> **Respaldo**, como el FTP en Docker.
+
+`docker/90-respaldo-smb` (antes `06-smb`): Samba 4.23.10 (`dockurr/samba`). Recurso `//10.10.10.30/compartido` (volumen `smb_data`), con usuario `smbuser` y archivos con UID/GID 1000.
 
 - **Solo el TCP 445.** SMB 2/3 va directo sobre TCP; el 139 es NetBIOS (SMB1) y no se publica.
 - **Montaje:** `docker/probar-montajes.sh smb` en `web01` monta el recurso en `/mnt/smb` con `mount -t cifs`, dialecto **3.1.1** (el más nuevo, con firma y cifrado). Las credenciales van en un archivo temporal (600) que se borra después de montar.
@@ -404,7 +408,45 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 | `probar-montajes.sh todos` en `web01` | `/mnt/ftp` (`fuse.rclone`) y `/mnt/smb` (`cifs`, `vers=3.1.1`) montados; archivo escrito y leído en ambos |
 | Contenido de los volúmenes en `docker01` | `ftpuser/prueba-web01-124300.txt` ("hola desde web01 por ftp") y `prueba-web01-124316.txt` ("hola desde web01 por smb"), ambos con dueño 1000 |
 
-### NFS (completa el FileServer) — Estudiante B
+## FileServer en FreeBSD con jails (FTP, SMB y NFS) — Estudiante B
+
+El profesor pidió el FileServer en **FreeBSD con jails** y con los **tres** protocolos (consultas C1 y C2, [ADR-0003 §6](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Corre en una VM nueva, `files01` (FreeBSD 15.1-RELEASE arm64, 1 GB, `10.10.10.50`), con una jail por protocolo. Detalle, problemas y preguntas de defensa en [`freebsd/README.md`](../freebsd/README.md).
+
+| Jail | IP | Servicio | Red de la jail |
+|---|---|---|---|
+| `ftp` | 10.10.10.51 | pure-ftpd 1.0.54 (usuario virtual, pasivo 30000–30009) | Alias en `em1` |
+| `smb` | 10.10.10.52 | Samba 4.23 (`compartido`, solo TCP 445, SMB 3.1.1 mínimo) | Alias en `em1` |
+| `nfs` | 10.10.10.53 | `nfsd` NFSv4 del sistema base, solo TCP | VNET con la NIC `em2` |
+
+**Instalación.** Tres scripts, en orden:
+
+1. `freebsd/crear-vm.sh` crea la VM (EFI, NAT + dos NIC en `lan-paas`).
+2. `freebsd/instalar-por-consola.sh` instala FreeBSD sin menús: escribe en la consola con `VBoxManage keyboardputstring` y corre `bsdinstall script` con `freebsd/installerconfig`.
+3. `freebsd/crear-jails.sh` (en `files01`, con `sudo`) extrae el sistema base en cada jail, instala los paquetes desde el anfitrión (`pkg -r`), escribe la configuración de cada servicio y `/etc/jail.conf`, arranca las jails y crea los usuarios de FTP y SMB.
+
+**Decisiones:**
+
+- **Jails con alias para FTP y SMB.** Es lo más liviano: la jail usa la pila de red del anfitrión, limitada a su IP. Como cada jail tiene una IP real de la LAN, el FTP pasivo ya no necesita `PASSIVE_IP` como en Docker.
+- **Jail VNET para NFS.** `nfsd` y `mountd` solo corren en una jail con pila de red propia y `allow.nfsd` (jail(8)). La raíz de la jail tiene que ser un punto de montaje: se monta con nullfs sobre sí misma antes de crearla. La jail recibe una NIC entera de VirtualBox (`em2`) en lugar de un bridge con `epair`, que pediría modo promiscuo en la red host-only de macOS.
+- **NFS sin usuario ni clave:** solo acepta `10.10.10.0/24` y `-mapall=1000:1000` guarda todo como uid 1000, así que ningún cliente escribe como root.
+- **DNS de las jails = BIND de `docker01`.** Una jail con alias solo puede usar su IP de la LAN como origen, y el NAT de VirtualBox (10.0.2.3) no le responde.
+
+**Problemas encontrados:**
+
+- El `disc1` de 15.x ya no trae los conjuntos `kernel.txz`/`base.txz`, y `bsdinstall script` pierde el DNS al bajarlos. Se bajan antes, desde la shell, y se verifican contra el `MANIFEST`.
+- `nfsd` no arrancaba en la jail VNET ("can't Add UDP socket"): solo TCP (`nfs_server_flags="-t"`).
+- Samba no podía montar `fdescfs` dentro de la jail: lo monta el anfitrión desde `jail.conf`.
+- El cliente SMB cortaba la conexión: cada consulta DNS de la jail al NAT tardaba 15 s, y Samba busca su propio nombre al negociar. Se resolvió con el BIND y `/etc/hosts`.
+
+**Pruebas (2026-12-01)**, con `docker/probar-montajes.sh todos` en `web01`:
+
+| Prueba | Resultado |
+|---|---|
+| `jls` en `files01` | Las tres jails: `ftp` (10.10.10.51), `smb` (10.10.10.52) y `nfs` (VNET) |
+| FTP | `/mnt/ftp` (`fuse.rclone`); archivo escrito y leído, guardado en la jail con dueño 1000 |
+| SMB | `/mnt/smb` (`cifs`, `vers=3.1.1`); archivo escrito y leído en `compartido` |
+| NFS | `/mnt/nfs` (`nfs4`, `vers=4.2`, TCP); archivo escrito y leído, guardado en la jail con dueño 1000 |
+| DNS | `ftp`, `smb`, `nfs` y `files01.paas.internal` resuelven en el BIND, con PTR |
 
 ## CMS en Kubernetes (k3s) — Estudiante B
 

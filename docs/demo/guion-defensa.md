@@ -36,8 +36,8 @@ ldapsearch -x -H ldap://10.10.10.30 -b dc=paas,dc=internal    # 2 LDAP
 # 3 Email: enviar usuario1 → usuario2 en http://webmail.paas.internal:8082
 # TODO(B)
 # 4 OwnCloud: login y subir un archivo en http://cloud.paas.internal:8080
-sudo bash ~/paas/docker/probar-montajes.sh ftp && ls /mnt/ftp         # 5 FTP (desde web01, rclone)
-sudo mount -t cifs //10.10.10.30/compartido /mnt/smb -o username=USUARIO   # 6 SMB (desde db01)
+# FileServer en FreeBSD (files01): en files01 `jls` muestra las 3 jails; desde web01:
+sudo bash ~/paas/docker/probar-montajes.sh todos   # FTP (rclone), SMB (cifs 3.1.1) y NFS (nfs4) en /mnt/{ftp,smb,nfs}
 ```
 
 ### Nativo (B)

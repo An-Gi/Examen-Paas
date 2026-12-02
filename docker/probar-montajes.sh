@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Prueba de los protocolos del FileServer desde un cliente Linux — Estudiante B (Fase 3)
 # El enunciado pide usarlos "a través de un punto de montaje en un cliente Linux en cualquiera de
-# los otros servidores". Uso (en web01 o db01, NO en docker01):
-#   sudo bash ~/paas/docker/probar-montajes.sh ftp|smb|todos
-# Pide usuario y contraseña de cada servicio (los de docker/.env, guardados en el gestor).
+# los otros servidores". Uso (en web01 o db01, NO en el servidor):
+#   sudo bash ~/paas/docker/probar-montajes.sh ftp|smb|nfs|todos
+# Pide usuario y contraseña de FTP y SMB (los de docker/.env, guardados en el gestor). NFS no pide.
+# Por defecto prueba el FileServer de FreeBSD (jails de files01, ADR-0003 §6). Para el respaldo en
+# Docker (docker01): SERVIDOR=10.10.10.30 (NFS no existe ahí).
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Ejecutar con sudo"; exit 1; }
-SERVIDOR="${SERVIDOR:-10.10.10.30}"
+FTP_IP="${SERVIDOR:-10.10.10.51}"   # jail ftp
+SMB_IP="${SERVIDOR:-10.10.10.52}"   # jail smb
+NFS_IP="${SERVIDOR:-10.10.10.53}"   # jail nfs
 QUE="${1:-todos}"
 
 pedir() { read -rp "$1 usuario: " u; read -rsp "$1 contraseña: " p; echo; }
@@ -25,7 +29,7 @@ if [[ $QUE == ftp || $QUE == todos ]]; then
   command -v rclone >/dev/null || apt-get install -y -q rclone fuse3
   mkdir -p /mnt/ftp
   mountpoint -q /mnt/ftp && umount /mnt/ftp
-  [[ -f /root/.netrc ]] && sed -i "/^machine $SERVIDOR /d" /root/.netrc   # resto del intento con curlftpfs
+  [[ -f /root/.netrc ]] && sed -i "/^machine $FTP_IP /d" /root/.netrc   # resto del intento con curlftpfs
   pedir FTP
   # rclone vuelve a conectarse cuando lo necesita: la credencial queda en su configuración (600),
   # "ofuscada" con rclone obscure. Ojo: ofuscar NO es cifrar; lo que la protege son los permisos.
@@ -35,7 +39,7 @@ if [[ $QUE == ftp || $QUE == todos ]]; then
   touch "$conf" && chmod 600 "$conf"
   awk '/^\[/{skip=($0=="[paas-ftp]")} !skip' "$conf" > "$conf.tmp" && mv "$conf.tmp" "$conf"
   printf '[paas-ftp]\ntype = ftp\nhost = %s\nuser = %s\npass = %s\n' \
-    "$SERVIDOR" "$u" "$(printf '%s' "$p" | rclone obscure -)" >> "$conf"
+    "$FTP_IP" "$u" "$(printf '%s' "$p" | rclone obscure -)" >> "$conf"
   chmod 600 "$conf"
   # --vfs-cache-mode writes: FTP no permite escribir a mitad de un archivo; rclone arma el archivo
   # en un caché local y lo sube completo al cerrarlo.
@@ -54,11 +58,23 @@ if [[ $QUE == smb || $QUE == todos ]]; then
   cred=$(mktemp); chmod 600 "$cred"
   printf 'username=%s\npassword=%s\n' "$u" "$p" > "$cred"
   # vers=3.1.1: el dialecto más nuevo (cifrado y firma); uid/gid: los archivos aparecen del usuario
-  mount -t cifs "//$SERVIDOR/compartido" /mnt/smb -o "credentials=$cred,vers=3.1.1,uid=1000,gid=1000"
+  mount -t cifs "//$SMB_IP/compartido" /mnt/smb -o "credentials=$cred,vers=3.1.1,uid=1000,gid=1000"
   rm -f "$cred"
   mount | grep /mnt/smb
   probar /mnt/smb
 fi
+if [[ $QUE == nfs || $QUE == todos ]]; then
+  echo "== NFS: nfs4 (kernel) en /mnt/nfs"
+  command -v mount.nfs4 >/dev/null || apt-get install -y -q nfs-common
+  mkdir -p /mnt/nfs
+  mountpoint -q /mnt/nfs && umount /mnt/nfs
+  # NFSv4.2: la ruta es relativa a la raíz V4 del servidor (/srv en la jail), por eso es /nfs.
+  # Sin usuario ni clave: el servidor solo acepta la red 10.10.10.0/24 (exports) y guarda todo
+  # como uid 1000 (-mapall), igual que FTP y SMB.
+  mount -t nfs4 -o vers=4.2 "$NFS_IP:/nfs" /mnt/nfs
+  mount | grep /mnt/nfs
+  probar /mnt/nfs
+fi
 echo
-echo "Montajes activos (desmontar con: sudo umount /mnt/ftp /mnt/smb):"
-findmnt -t fuse.rclone,cifs || true
+echo "Montajes activos (desmontar con: sudo umount /mnt/ftp /mnt/smb /mnt/nfs):"
+findmnt -t fuse.rclone,cifs,nfs4 || true
