@@ -20,5 +20,5 @@
 /docker/90-respaldo-ftp/ @AleQuesada2012
 /docker/90-respaldo-smb/ @AleQuesada2012
 /freebsd/             @AleQuesada2012
-/docker/90-respaldo-dhcp/ @AleQuesada2012
+/docker/07-dhcp/ @AleQuesada2012
 /docker/extras/uptime-kuma/ @AleQuesada2012

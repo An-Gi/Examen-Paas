@@ -504,6 +504,21 @@ k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/ins
 
 ### DHCP (dhcpd) — Estudiante B
 
+`docker/07-dhcp`: ISC dhcpd 4.4 (`networkboot/dhcpd:1.3.0`) en `docker01`. El enunciado dice que el DHCP "se publicará para la WAN" y puede estar fuera de la LAN, así que sirve en una **red interna de VirtualBox aparte**, `wan-dhcp` (`10.10.20.0/24`), y no en `lan-paas`, donde ya responde el DHCP de vmnet ([ADR-0003 §3](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Detalle y preguntas de defensa en [`docker/07-dhcp/README.md`](../docker/07-dhcp/README.md).
+
+- **Red:** `docker01` recibió una 3.ª NIC (`enp0s10`) en `wan-dhcp` con la IP fija `10.10.20.1` (`ip-wan.sh`, netplan). La VM `cliente-dhcp` es un clon enlazado de la plantilla con 512 MB y **una sola NIC**, en `wan-dhcp`: sin NAT ni `lan-paas`, solo tiene red si este DHCP se la da (`crear-red-wan.sh`).
+- **Contenedor con `network_mode: host`:** el cliente pide IP por broadcast antes de tener una, y un puerto publicado de Docker no recibe broadcasts. El contenedor escucha solo en `enp0s10`.
+- **Opciones que entrega:** rango `10.10.20.100–150`, puerta de enlace `10.10.20.1`, DNS `10.10.10.30` (BIND) y dominio `paas.internal`, con concesiones de 10 minutos. El cliente llega al BIND por su puerta de enlace porque `10.10.10.30` es una IP del propio `docker01`. Para eso, el BIND acepta consultas de `10.10.20.0/24`.
+
+**Pruebas (2026-12-01):**
+
+| Prueba | Resultado |
+|---|---|
+| `docker logs dhcpd` al arrancar el cliente | `DHCPDISCOVER` → `DHCPOFFER on 10.10.20.100` → `DHCPREQUEST` → `DHCPACK` |
+| `ip -4 -br addr` / `ip route` en `cliente-dhcp` | `10.10.20.100/24`, `default via 10.10.20.1 … proto dhcp` |
+| `resolvectl` en el cliente | DNS `10.10.10.30`; `web01.paas.internal` → `10.10.10.20`; PTR `10.10.10.50` → `files01.paas.internal` |
+| `ping 10.10.10.30` desde el cliente | 0 % de pérdida |
+
 # Actividades realizadas por estudiante
 
 <!-- B · Generar con `make horas-md` y pegar aquí. Una línea por actividad. -->

@@ -32,7 +32,7 @@ En la lista de servicios del enunciado, *FileServer* es **un** servicio con tres
 | 2 | Linux Domain Controller (LDAP), sincronizado con AD | Docker (`docker01`) | `02-ldap` | A |
 | 3 | Email Server | Docker (`docker01`) | `03-email` | A |
 | 4 | OwnCloud | Docker (`docker01`) | `04-owncloud` | B |
-| 5 | DHCP (DHCPD) | Docker (`docker01`) | `90-respaldo-dhcp` → `07-dhcp` | B |
+| 5 | DHCP (DHCPD) | Docker (`docker01`) | `07-dhcp` (antes `90-respaldo-dhcp`) | B |
 | 6 | Encrypted Mail List Server (Schleuder) | Docker (`docker01`) | `08-schleuder` (nueva) | A |
 | 7 | **FileServer: FTP + SMB + NFS** | **FreeBSD con jails** (VM nueva `files01`, §6) | `freebsd/` (nueva) | B |
 | 8 | **Windows Domain Controller (Active Directory)** | Windows Server (dónde corre se decide en §7) | `windows-ad/` (nueva) | A |
@@ -71,6 +71,8 @@ Uptime Kuma puede seguir como **panel de apoyo** para la defensa (ver de un vist
 
 El enunciado dice que el DHCP "se publicará para la WAN, por lo que este servicio puede estar fuera de la LAN". En `lan-paas` ya responde el DHCP de vmnet (`.2–.9`, ADR-0002). Dos servidores en el mismo segmento hacen que gane la primera oferta, y eso no es fiable en una demo. Por eso el DHCP sirve en una **red interna de VirtualBox aparte** (`wan-dhcp`): `docker01` recibe una 3.ª NIC y una VM cliente pide su IP ahí. El direccionamiento exacto se fija en la F3 y se anota en `convenciones.md`.
 
+- **Hecho (2026-12-01):** `wan-dhcp` es una red interna (`intnet`) `10.10.20.0/24`; `docker01` es `10.10.20.1` en su NIC 3 (`enp0s10`). La VM `cliente-dhcp` (512 MB, una sola NIC en `wan-dhcp`) recibió `10.10.20.100`, la puerta de enlace y el DNS del BIND. `90-respaldo-dhcp` pasó a `07-dhcp` y entra en `compose.sh todos`. Detalle en [`docker/07-dhcp/README.md`](../../docker/07-dhcp/README.md).
+
 ### 4. CMS en Kubernetes con la base de datos de `db01` (#8 sin respuesta)
 
 El enunciado dice que el Database Server "será utilizado por una aplicación de WordPress u otro CMS". En el WebServer agrega que "la base de datos no puede estar presente en el mismo servidor". El clúster es de un solo nodo (`k8s01`), así que un MySQL en un StatefulSet quedaría **en el mismo servidor que el CMS**. Lectura conservadora:
@@ -101,7 +103,7 @@ El enunciado pide "un servicio de DNS con zonas para el dominio seleccionado, ut
 - **Pruebas de la demo:** `probar-montajes.sh` (de `docker/`) se adapta a las IPs de las jails y monta desde `web01` los tres protocolos: `rclone mount` (FTP), `mount -t cifs` (SMB) y `mount -t nfs` (NFS). `jls` en `files01` muestra las tres jails.
 - **Primer paso (spike de ≤ 1 h):** comprobar que FreeBSD aarch64 arranca en VirtualBox 7.2 sobre Apple Silicon y ve la red `lan-paas`. Hasta ahora no se ha probado (ADR-0002). Si falla, la alternativa es UTM (QEMU), aunque falta verificar que quede en la misma red que las VMs de VirtualBox.
   - **Resultado (2026-12-01): funciona.** FreeBSD 15.1-RELEASE arm64 arranca e instala en VirtualBox 7.2, ve `lan-paas` y sale a Internet por el NAT. `files01` = `10.10.10.50` y las jails `.51`–`.53`. El kernel trae VNET y `allow.nfsd`, así que la jail de NFS es viable. Detalle en [`freebsd/README.md`](../../freebsd/README.md).
-  - **Jails (2026-12-01): funcionan.** `ftp` (.51) y `smb` (.52) con alias en `em1`; `nfs` (.53) en una jail VNET con su propia NIC (`em2`), así que no hizo falta el plan B de `nfsd` en el anfitrión. Los tres protocolos se montaron desde `web01` con `probar-montajes.sh todos`. `docker/05-ftp` y `docker/06-smb` pasaron a `docker/90-respaldo-ftp` y `docker/90-respaldo-smb`, apagados y bajo el perfil `respaldo` (como `90-respaldo-dhcp`).
+  - **Jails (2026-12-01): funcionan.** `ftp` (.51) y `smb` (.52) con alias en `em1`; `nfs` (.53) en una jail VNET con su propia NIC (`em2`), así que no hizo falta el plan B de `nfsd` en el anfitrión. Los tres protocolos se montaron desde `web01` con `probar-montajes.sh todos`. `docker/05-ftp` y `docker/06-smb` pasaron a `docker/90-respaldo-ftp` y `docker/90-respaldo-smb`, apagados y bajo el perfil `respaldo` (como estaba entonces el DHCP en `90-respaldo-dhcp`).
 
 ### 7. Active Directory y sincronización con el LDAP (C3), A
 
@@ -147,4 +149,4 @@ El enunciado pide "un servicio de DNS con zonas para el dominio seleccionado, ut
   - El profesor podría no aceptar Samba como AD, si se llega al plan C.
 - **Archivos afectados:**
   - `convenciones.md` (puertos, la red `wan-dhcp`, el nodo `files01` con las IPs de sus jails y el nodo del AD), `division-trabajo.md`, el `README.md` raíz, `docker/README.md` (FTP y SMB pasan a respaldo), `docs/demo/guion-defensa.md` y la §3, §4 y §6 de `documentacion.md`.
-  - `k8s/` (F4), `docker/90-respaldo-dhcp` (F3), `docker/02-ldap` (sincronización), `freebsd/` y `windows-ad/` (nuevas), y `terraform/` y `ansible/` (A, F5, y la EC2 del AD si se elige B).
+  - `k8s/` (F4), `docker/07-dhcp` (F6, antes `90-respaldo-dhcp`), `docker/02-ldap` (sincronización), `freebsd/` y `windows-ad/` (nuevas), y `terraform/` y `ansible/` (A, F5, y la EC2 del AD si se elige B).

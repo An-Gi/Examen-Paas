@@ -50,8 +50,8 @@ docker/02-ldap/ad-ca/*
 docker/03-email/tls/*
 !docker/03-email/tls/.gitkeep
 docker/extras/uptime-kuma/data/
-docker/90-respaldo-dhcp/data/*
-!docker/90-respaldo-dhcp/data/dhcpd.conf
+docker/07-dhcp/data/*
+!docker/07-dhcp/data/dhcpd.conf
 
 # --- Máquinas virtuales (se comparten por Drive, nunca por Git) ------------------
 *.iso
