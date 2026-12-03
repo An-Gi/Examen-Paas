@@ -1,0 +1,20 @@
+# Servicio extra · DHCP (ISC dhcpd) — Responsable: Estudiante B (F6, ADR-0003 §3)
+# Sirve SOLO en la red interna de VirtualBox `wan-dhcp` (10.10.20.0/24), en la 3.ª NIC de
+# docker01 (enp0s10, 10.10.20.1). En `lan-paas` no: ahí ya responde el DHCP de vmnet (.2-.9) y
+# dos servidores en el mismo segmento hacen que gane la primera oferta.
+#   ./compose.sh 07-dhcp up -d
+#   ./compose.sh 07-dhcp logs -f        # DHCPDISCOVER / OFFER / REQUEST / ACK del cliente
+# Red y VM cliente: docker/07-dhcp/README.md
+services:
+  dhcpd:
+    image: networkboot/dhcpd:1.3.0     # ISC dhcpd 4.4 (Ubuntu), imagen multiarquitectura con arm64
+    container_name: dhcpd
+    # DHCP trabaja con broadcast en la capa 2 (el cliente todavía no tiene IP): el contenedor
+    # necesita ver la NIC real de wan-dhcp. Con un puerto publicado (-p 67:67/udp) el broadcast
+    # nunca llegaría al contenedor.
+    network_mode: host
+    restart: unless-stopped
+    # El argumento es la interfaz donde escucha: solo wan-dhcp, nunca la LAN ni la NAT.
+    command: ["${WAN_IFACE:-enp0s10}"]
+    volumes:
+      - ./data:/data                   # dhcpd.conf (en git) y dhcpd.leases (concesiones, fuera de git)

@@ -17,6 +17,9 @@ flowchart LR
       K8S["k8s01 · 10.10.10.40<br/>k3s · Traefik<br/>WordPress (BD en db01)"]
       FILES["files01 · 10.10.10.50 · FreeBSD<br/>jails: ftp .51 · smb .52 · nfs .53"]
     end
+    subgraph WAN["Red interna wan-dhcp 10.10.20.0/24"]
+      CLI["cliente-dhcp<br/>IP por DHCP (.100–.150)"]
+    end
   end
   U -- "1 · resuelve" --> DNSP
   U -- "2 · HTTP/HTTPS" --> EC2
@@ -29,3 +32,4 @@ flowchart LR
   WEB -- "FTP · SMB · NFS" --> FILES
   LAP --> K8S
   DOCK -. "DNS interno" .-> WEB
+  DOCK -- "DHCP · docker01 = 10.10.20.1" --> CLI

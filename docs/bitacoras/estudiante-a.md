@@ -18,3 +18,4 @@
 | 2026-11-26 | Prueba real de la VPN: terraform apply, make vpn x2, clientes laptop (TAP), web01 y teléfono (TUN), destroy | 1.0 | F2 |
 | 2026-11-28 | BIND9 en Docker: imagen arm64, zonas paas.internal, allow-transfer none y pruebas con dig en local | 1.0 | F3 |
 | 2026-11-28 | Email (docker-mailserver + Roundcube, TLS de la CA) y LDAP sincronizado con AD en EC2 (LDAPS, AD CS); pruebas | 3.5 | F3 |
+| 2026-12-01 | Sesión de pruebas conjunta (A y B): VPN en web01 y docker01, sincronización AD → LDAP en Docker y demás servicios | 3.0 | F3 |

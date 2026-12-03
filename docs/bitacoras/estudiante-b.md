@@ -22,4 +22,6 @@
 | 2026-11-30 | DNS de las VMs fijo en el reenviador del NAT de VirtualBox (dns-nat.sh), con pruebas tras reiniciar | 0.33 | F0 |
 | 2026-11-30 | Revisión del PR #13 (LDAP + AD): conflictos, permisos en docker01, borrado masivo del sincronizador y subredes | 1.5 | F3 |
 | 2026-12-01 | FileServer en FreeBSD: spike de files01 (15.1 arm64), jails ftp/smb/nfs y montajes probados desde web01 | 2.0 | F3 |
+| 2026-12-01 | Sesión de pruebas conjunta (A y B): VPN en web01 y docker01, sincronización AD → LDAP en Docker y demás servicios | 3.0 | F3 |
+| 2026-12-01 | Extra DHCP: red interna wan-dhcp, 3.ª NIC de docker01, dhcpd en 07-dhcp y VM cliente-dhcp probada | 1.0 | F6 |
 | 2026-12-02 | Router DD-WRT: sitios del TEC sin resolver (No DNS Rebind), DHCP recuperado, Telnet apagado y documentación | 1.0 | F7 |
