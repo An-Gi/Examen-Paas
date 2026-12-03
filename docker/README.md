@@ -13,7 +13,7 @@ Todos corren en `docker01` (10.10.10.30). Los puertos se publican **solo en esa 
 | — | `90-respaldo-ftp` | Respaldo del FileServer · FTP (perfil `respaldo`) | B | `SERVIDOR=10.10.10.30 probar-montajes.sh ftp` | ✅ respaldo, apagado (no se cuenta, C1) |
 | — | `90-respaldo-smb` | Respaldo del FileServer · SMB (perfil `respaldo`) | B | `SERVIDOR=10.10.10.30 probar-montajes.sh smb` | ✅ respaldo, apagado (no se cuenta, C1) |
 | — | [`freebsd/`](../freebsd/README.md) | **FileServer · FTP + SMB + NFS en jails de FreeBSD** (`files01`) | B | `probar-montajes.sh todos` desde `web01` | ✅ los tres montajes probados (2026-12-01) |
-| 7 | `07-dhcp` (hoy `90-respaldo-dhcp`) | DHCP · DHCPD (extra) | B | Una VM en `wan-dhcp` recibe IP | ⬜ |
+| 7 | [`07-dhcp`](07-dhcp/README.md) | DHCP · DHCPD (extra), en la red interna `wan-dhcp` | B | `cliente-dhcp` recibe `10.10.20.100` (DORA en `docker logs dhcpd`) | ✅ probado (2026-12-01) |
 | 8 | `08-schleuder` | Encrypted Mail List · Schleuder (extra) | A | Correo cifrado a la lista llega re-cifrado a cada miembro | ⬜ |
 | — | `extras/uptime-kuma` | Panel de apoyo (no se cuenta como servicio) | B | Todos los servicios en verde | ⬜ |
 
