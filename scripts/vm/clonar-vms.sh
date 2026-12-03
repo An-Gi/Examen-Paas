@@ -43,7 +43,9 @@ for entrada in "${VMS[@]}"; do
   VBoxManage clonevm "$PLANTILLA" --name "$nombre" --snapshot "$SNAPSHOT" \
     --options=Link --mode=machine --register
 
-  VBoxManage modifyvm "$nombre" --memory "$ram" --cpus "$cpus" --nic1 nat "${NIC2[@]}"
+  # Sin audio: VirtualBox 7.2 se cae (SIGSEGV en CoreAudio) cuando cambia la salida de audio del Mac,
+  # por ejemplo al conectar el proyector. Las VMs quedan "aborted" (pasó el 2026-12-02).
+  VBoxManage modifyvm "$nombre" --memory "$ram" --cpus "$cpus" --nic1 nat "${NIC2[@]}" --audio-enabled off
 done
 
 cat <<EOF
