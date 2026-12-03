@@ -7,11 +7,11 @@ La división se hace por **peso en la rúbrica** y no por número de tareas, y b
 - **A** se queda con la cadena **AWS → VPN → acceso público**, y con los servicios Docker que dependen del DNS (BIND9, Email con su registro MX, LDAP y la lista cifrada Schleuder).
 - **B** se queda con la cadena **WordPress → CA → Kubernetes** (el mismo CMS en dos plataformas), con los servicios de archivos (OwnCloud y el FileServer: FTP, SMB y NFS) y con el DHCP.
 
-El alcance de los servicios y los extras sigue las respuestas del profesor ([ADR-0003](decisiones/0003-alcance-servicios-respuestas-profesor.md)): se montan **ocho servicios del enunciado** en Docker, para que el rubro de 30 % y los extras no dependan de cómo se cuenten FTP y SMB.
+El alcance de los servicios y los extras sigue las respuestas del profesor ([ADR-0003](decisiones/0003-alcance-servicios-respuestas-profesor.md)): se montan **ocho servicios del enunciado**: seis en Docker Compose, el FileServer (FTP, SMB y NFS) en **FreeBSD con jails** (`files01`, consultas C1 y C2) y el Active Directory fuera de Docker ([ADR-0004](decisiones/0004-active-directory-ec2-sincronizacion.md)). Así el rubro de 30 % y los extras no dependen de cómo cuente el profesor.
 
 | Rubro | Peso | Estudiante A | Estudiante B |
 |---|---:|---:|---:|
-| 6 servicios con Docker Compose | 30 % | 15 % (DNS, LDAP, Email) | 15 % (OwnCloud, FTP, SMB; NFS completa el FileServer) |
+| 6 servicios con Docker Compose | 30 % | 15 % (DNS, LDAP, Email) | 15 % (OwnCloud; FileServer con FTP, SMB y NFS en FreeBSD) |
 | DB + WebServer + CMS sin contenedores | 20 % | — | 20 % |
 | VPN con IaC (Terraform + Ansible) | 20 % | 20 % | — |
 | CMS con Kubernetes | 10 % | — | 10 % |
@@ -44,7 +44,7 @@ Las secciones §1 (Introducción), §7 (Lecciones aprendidas) y §8 (Bibliograf�
 | F7 | §2 Ambiente, §3 Diseño, diagrama de red, comentarios en el código propio | 4 | — |
 | F7 | Ensayos de defensa (juntos) | 3 | todo |
 
-### Estudiante B — ~38 h
+### Estudiante B — ~43 h
 
 | Fase | Tarea | h | Depende de |
 |---|---|---:|---|
@@ -57,13 +57,16 @@ Las secciones §1 (Introducción), §7 (Lecciones aprendidas) y §8 (Bibliograf�
 | F1 | Verificación y documentación §4 (nativo + CA) | 1 | — |
 | F2 | Instalar el cliente VPN en `web01` con el `.ovpn` de A | 0,5 | F2 de A |
 | F3 | `04-owncloud`: OwnCloud + MariaDB + Redis | 3 | F0 |
-| F3 | `05-ftp`: pure-ftpd y montaje con `rclone mount` desde otra VM (`curlftpfs` no funciona en Ubuntu 26.04) | 2 | F0 |
-| F3 | `06-smb`: Samba y montaje `cifs` desde otra VM | 2 | F0 |
-| F3 | NFS para completar el FileServer y montaje `nfs` desde otra VM | 2 | F0 |
+| F3 | FTP y SMB en Docker con montajes `rclone mount` y `cifs` desde `web01`. Desde ADR-0003 §6 son **respaldo** (`docker/90-respaldo-ftp`, `docker/90-respaldo-smb`) y quedan apagados | 2 | F0 |
+| F3 | Spike de `files01`: FreeBSD 15.1 arm64 en VirtualBox sobre Apple Silicon, instalación y red `lan-paas` | 1,5 | F0 |
+| F3 | FileServer en jails de `files01`: `ftp` (pure-ftpd), `smb` (Samba) y `nfs` (NFSv4 en jail VNET con `allow.nfsd`) | 3 | `files01` |
+| F3 | Montajes de los tres protocolos desde `web01` (`rclone mount`, `cifs`, `nfs`) y nombres DNS de las jails | 1 | jails, DNS de A |
 | F4 | k3s y manifests (Namespace, Secret, Service + Endpoints hacia `db01`, WP Deployment, Ingress) | 3,5 | F1 (`db01`) |
 | F4 | Demo de escalado y autorrecuperación, documentación §4 | 2 | — |
 | F6 | Extra: `07-dhcp`, DHCPD en la red interna `wan-dhcp` (3.ª NIC de `docker01`) y VM cliente | 2,5 | F3 |
 | F7 | §5 Actividades (`make horas`), §6 Autoevaluación y commits, PDF con pandoc | 4 | — |
+| F7 | Red de la defensa: router DD-WRT ([`red-defensa.md`](demo/red-defensa.md)) y prueba con el teléfono (con A) | 1,5 | F2 de A |
+| F7 | Guion actualizado a las seis VMs, `chequeo-previo.sh` y snapshots `pre-defensa` | 1,5 | todo |
 | F7 | Ensayos de defensa (juntos) | 3 | todo |
 
 > Las horas son estimaciones de planificación. En la bitácora solo se anota lo que **realmente** se trabajó. El profesor compara las horas con el producto.
@@ -74,7 +77,7 @@ Las secciones §1 (Introducción), §7 (Lecciones aprendidas) y §8 (Bibliograf�
 |---|---|---|---|
 | `web01.ovpn` con IP fija 10.8.0.20 | A → B | Fin de F2 | B lo instala en `web01` con `pull-filter ignore redirect-gateway` |
 | WordPress que acepte `cms.examenpaas.tech` | B → A | Antes de F5 | `WP_HOME` dinámico (ver `nativo/README.md`) |
-| Nombres DNS de la LAN | B → A | F3 | `www`, `cms-k8s`, `cloud`, `ftp`, `smb` ya están en la zona; avisar si hay nuevos |
+| Nombres DNS de la LAN | B → A | F3 | `www`, `cms-k8s`, `cloud`, `files01`, `ftp`, `smb` y `nfs` ya están en la zona (los tres últimos apuntan a las jails de `files01`); avisar si hay nuevos |
 | Certificado de la CA para el Email | B → A | F3 (**necesario**: Dovecot exige TLS) | `ca.sh csr mail` + `ca.sh firmar mail` con `ca/mail.cnf`, y `docker/03-email/preparar-tls.sh` antes de `desplegar.sh` |
 | NS de `examenpaas.tech` delegados a la EC2 | A → B | F5 | B ya no edita registros en name.com: `cms` vive en la zona de BIND de la EC2 |
 | Puertos en `docker01` | A ↔ B | F3 | Tabla en `convenciones.md`; nadie publica un puerto que no esté ahí |
