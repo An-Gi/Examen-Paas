@@ -2,7 +2,7 @@
 ; Incrementar el serial (AAAAMMDDNN) en CADA cambio.
 $TTL 300
 @   IN  SOA ns1.paas.internal. admin.paas.internal. (
-            2026120101 ; serial
+            2026120102 ; serial
             3600       ; refresh
             900        ; retry
             604800     ; expire

@@ -53,13 +53,31 @@ Las entradas de `/etc/hosts` siguen teniendo prioridad, así que `web01`, `www` 
 ### Docker (docker01)
 
 ```bash
-# TODO(A): completar y probar cada comando en el ensayo
-docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
-dig @10.10.10.30 web01.paas.internal +short                   # 1 DNS
-ldapsearch -x -H ldap://10.10.10.30 -b dc=paas,dc=internal    # 2 LDAP
-# 3 Email: enviar usuario1 → usuario2 en http://webmail.paas.internal:8082
+docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'   # en docker01: 6 servicios + auxiliares
+
+# 1 DNS (BIND9): zona directa, inversa y MX
+dig @10.10.10.30 web01.paas.internal +short                   # 10.10.10.20
+dig @10.10.10.30 -x 10.10.10.52 +short                        # smb.paas.internal. (PTR)
+dig @10.10.10.30 paas.internal MX +short                      # 10 mail.paas.internal.
+dig @10.10.10.30 paas.internal AXFR | tail -1                 # "Transfer failed": allow-transfer none
+
+# 2 LDAP sincronizado con el AD (EC2 encendida y VPN de docker01 arriba)
+ldapsearch -x -H ldap://10.10.10.30 -b dc=paas,dc=internal | tail -1   # sin usuario: no hay lectura anónima
+ldapsearch -x -H ldap://10.10.10.30 -D cn=admin,dc=paas,dc=internal -W -b ou=usuarios,dc=paas,dc=internal uid sn employeeType
+ssh zekken@10.10.10.30 'docker logs -f --since 5m ldap_sincronizador'   # crear/cambiar/deshabilitar en el AD → alta/cambio/baja
+#   AD por escritorio remoto: ssh -L 3389:172.31.0.50:3389 zekken@10.10.10.30 → Windows App a localhost, PAAS\Administrator
+
+# 3 Email: enviar usuario1 → usuario2 en http://webmail.paas.internal:8082 (TLS de nuestra CA)
+openssl s_client -connect 10.10.10.30:993 -servername mail.paas.internal -CAfile ca/certs/ca.crt </dev/null 2>/dev/null | grep 'Verify return'
 # 4 OwnCloud: login y subir un archivo en http://cloud.paas.internal:8080 (o http://10.10.10.30:8080)
 curl -s http://10.10.10.30:8080/status.php                     # "installed":true, versión
+
+# Schleuder (lista cifrada, 08-schleuder): usuario1 y usuario2 con su llave en Roundcube (Configuración → PGP Keys)
+ssh zekken@10.10.10.30 'cd ~/paas/docker && bash 08-schleuder/lista.sh ver cifrada'   # miembros y huellas
+#   Roundcube: usuario1 escribe a cifrada@listas.paas.internal, cifrado y firmado (Enigma)
+#   usuario2 recibe SU copia cifrada: la descifra en Roundcube y ve "Good signature from usuario1"
+ssh zekken@10.10.10.30 "docker exec mailserver sh -c 'grep -l \"BEGIN PGP MESSAGE\" /var/mail/paas.internal/usuario2/*/* | tail -1'"   # en el disco: solo cifrado
+ssh zekken@10.10.10.30 'docker logs --since 5m mailserver 2>&1 | grep relay=schleuder'   # el MX pasó la lista a Schleuder
 ```
 
 ### FileServer en FreeBSD (B)
