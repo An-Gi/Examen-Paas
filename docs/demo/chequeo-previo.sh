@@ -31,6 +31,7 @@ CLIENTE_DHCP_IP="${CLIENTE_DHCP_IP:-10.10.20.100}"     # primera IP del rango de
 DNS=10.10.10.30
 CA=ca/certs/ca.crt
 DOMINIO_PUBLICO=cms.examenpaas.tech
+IP_EC2=13.58.25.199                 # IP fija (terraform/ip-publica): NS del dominio y servidor VPN
 USUARIO=zekken
 
 # --- Salida ------------------------------------------------------------------------------------
@@ -217,11 +218,17 @@ titulo "8. VPN con IaC y acceso público (EC2) — A (20 % + 10 %)"
 if [[ $SIN_EC2 == 1 ]]; then
   omitido "tap0 de web01 (10.8.0.20) y ping a 10.8.0.1"
   omitido "VPN de docker01 hacia el AD"
+  omitido "BIND público de la EC2 (respuesta autoritativa, sin recursión)"
   omitido "$DOMINIO_PUBLICO (DNS público y HTTPS)"
 else
   si "web01: tap0 con 10.8.0.20"         bash -c "ssh $SSH_OPTS $USUARIO@$IP_web01 'ip -4 -br addr show tap0' | grep -q '10.8.0.20/'"
   si "web01 → servidor VPN 10.8.0.1"     en $IP_web01 ping -c1 -W3 10.8.0.1
   si "docker01 → servidor VPN 10.8.0.1"  en $IP_docker01 ping -c1 -W3 10.8.0.1
+  # docker01 solo enruta la VPC por el túnel (split tunneling) y llega al AD por LDAPS (ADR-0004)
+  si "docker01 → AD por LDAPS (172.31.0.50:636)" en $IP_docker01 "timeout 3 bash -c '</dev/tcp/172.31.0.50/636'"
+  # BIND autoritativo de examenpaas.tech en la EC2 (rol bind_publico): bandera aa y sin recursión
+  si "BIND público: respuesta autoritativa (aa)" bash -c "dig +norec +time=3 +tries=1 $DOMINIO_PUBLICO @$IP_EC2 | grep -q 'flags:.* aa'"
+  si "BIND público: rechaza recursión (no es resolvedor abierto)" bash -c "dig +norec +time=3 +tries=1 wordpress.org @$IP_EC2 | grep -q REFUSED"
   ip_pub=$(dig +short +time=3 "$DOMINIO_PUBLICO" A | tail -1)
   [[ -n $ip_pub ]] && ok "$DOMINIO_PUBLICO → $ip_pub" || falla "$DOMINIO_PUBLICO no resuelve"
   c=$(http_code "https://$DOMINIO_PUBLICO/"); [[ $c == 200 ]] && ok "https://$DOMINIO_PUBLICO → 200 (Let's Encrypt)" || falla "https://$DOMINIO_PUBLICO → $c"
