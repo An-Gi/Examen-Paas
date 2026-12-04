@@ -90,8 +90,28 @@ nc -z -G 3 10.10.10.10 3306 || echo 'bloqueado desde el Mac'     # el Mac (10.10
 
 ### VPN con IaC (A)
 
+Encender AWS **40 min antes** (la EC2 tarda ~3 min; el AD, ~25 min). Cada `apply` crea una PKI nueva:
+después hay que reinstalar `web01.ovpn` y `docker01.ovpn` y repetir `--obtener-ca` en `docker01`.
+
 ```bash
-# TODO(A)
+# En el Mac de A, en la raíz del repo
+make tf-plan                                   # IaC: lo que Terraform va a crear (EC2, SG, asociación de la IP fija, AD)
+make tf-apply && make vpn                      # Ansible: PKI easy-rsa, tls-crypt, TCP/TAP 1194 + TUN 1195, ip_forward y NAT
+terraform -chdir=terraform output              # ip_publica = 13.58.25.199 · ad_ip_privada = 172.31.0.50
+make vpn | grep -o 'changed=[0-9]*'            # idempotencia: la segunda corrida da changed=0
+EC2="$(terraform -chdir=terraform output -raw ssh)"
+$EC2 'systemctl is-active openvpn-server@server openvpn-server@movil; sudo ss -tlnp | grep -E ":119[45]"'
+$EC2 'sudo grep ^CLIENT_LIST /var/log/openvpn/server-status.log'   # web01 10.8.0.20 · docker01 10.8.0.30
+$EC2 'sudo iptables -t nat -S POSTROUTING | grep MASQUERADE'      # 10.8.0.0/24 y 10.9.0.0/24 salen con la IP de la EC2
+
+# Cliente TAP con todo su tráfico por AWS (laptop Linux; macOS no tiene TAP): sudo openvpn --config laptop.ovpn
+ip -br addr show tap0                          # capa 2: interfaz TAP con 10.8.0.x
+curl -s https://checkip.amazonaws.com          # 13.58.25.199: sale a Internet por la EC2 (redirect-gateway)
+# Teléfono: OpenVPN Connect con telefono.ovpn (TUN, puerto 1195) → buscar "mi IP" → 13.58.25.199
+
+# web01 y docker01 NO desvían su tráfico (pull-filter): split tunneling
+ssh zekken@10.10.10.20 'ip -br addr show tap0; ip route | grep -c "^0.0.0.0/1"'   # 10.8.0.20 · 0 rutas de redirect-gateway
+ssh zekken@10.10.10.30 'ip route | grep 172.31'                                    # solo la VPC del AD por el túnel
 ```
 
 ### Kubernetes (B)
@@ -122,7 +142,25 @@ ssh -J zekken@10.10.10.30 zekken@10.10.20.100 'ip -4 -br addr; ip route; resolve
 ### Acceso público (A)
 
 ```bash
-# TODO(A)
+# DNS: el registro .tech delega a nuestro BIND de la EC2 (glue ns1/ns2 → 13.58.25.199)
+dig +norec examenpaas.tech NS @ns01.trs-dns.net | grep -E 'IN\s+(NS|A)'
+dig +norec cms.examenpaas.tech @13.58.25.199 | grep -E 'flags|^cms'   # bandera aa: respuesta autoritativa
+dig +norec wordpress.org @13.58.25.199 | grep status                   # REFUSED: no es un resolvedor abierto
+dig +short cms.examenpaas.tech @1.1.1.1                                  # resuelve desde Internet
+# (dig +trace puede fallar detrás de un router que no deja consultar a los servidores raíz)
+
+# HTTPS con Let's Encrypt en Nginx (EC2) → túnel VPN → web01
+curl -sI http://cms.examenpaas.tech | head -2                           # 301 → https://
+echo | openssl s_client -connect cms.examenpaas.tech:443 -servername cms.examenpaas.tech 2>/dev/null \
+  | openssl x509 -noout -issuer -dates                                   # emisor Let's Encrypt
+curl -s -o /dev/null -w '%{http_code}\n' https://cms.examenpaas.tech    # 200
+# Teléfono con datos móviles (sin Wi-Fi): https://cms.examenpaas.tech con candado, y /wp-admin
+
+# El camino pasa por el túnel: sin la VPN de web01, Nginx muestra su página 502
+ssh zekken@10.10.10.20 'sudo systemctl stop openvpn-client@web01'
+curl -s https://cms.examenpaas.tech | grep -o '<h1>[^<]*'               # "cms.examenpaas.tech no está disponible"
+ssh zekken@10.10.10.20 'sudo systemctl start openvpn-client@web01'
+$EC2 'sudo tail -3 /var/log/nginx/cms-access.log'                       # las visitas del teléfono, con su IP pública
 ```
 
 ## Si algo falla durante la demo

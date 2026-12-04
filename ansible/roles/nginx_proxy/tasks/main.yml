@@ -1,14 +1,112 @@
 # Rol nginx_proxy — Estudiante A (Fase 5)
-# cms.examenpaas.tech (IP elástica) → Nginx en EC2 → túnel VPN → web01 (10.8.0.20)
+# cms.examenpaas.tech (IP fija) → Nginx en la EC2 (TLS de Let's Encrypt) → túnel VPN → web01 (10.8.0.20:80)
+# Nginx termina TLS aquí; por el túnel viaja HTTP, ya cifrado por OpenVPN. WordPress solo cree el
+# X-Forwarded-Proto si la petición llega desde 10.8.0.1 (la IP de esta EC2 en el túnel; nativo/web01).
+# Dos pasadas por sitio.yml: primero solo HTTP (para que Let's Encrypt pueda validar el dominio en
+# /.well-known/acme-challenge/), después HTTP → HTTPS cuando el certificado ya existe.
+# Demo: curl -I https://cms.examenpaas.tech   |   en la EC2: tail -f /var/log/nginx/cms-access.log
 ---
-- name: "TODO(A): el rol nginx_proxy todavía no está implementado"
-  ansible.builtin.debug:
-    msg: "Proxy para {{ cms_fqdn }} hacia http://{{ web01_ip_vpn }}"
+- name: Instalar Nginx y certbot
+  ansible.builtin.apt:
+    name: [nginx, certbot, curl, bind9-dnsutils]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
 
-# TODO(A) 1. apt: nginx (y certbot + python3-certbot-nginx si nginx_proxy_certbot)
-# TODO(A) 2. template cms.conf.j2 -> /etc/nginx/sites-available/cms.conf; enlace en sites-enabled;
-#            quitar default (notify: recargar nginx)
-# TODO(A) 3. nginx -t antes de recargar (validate: en el módulo template)
-# TODO(A) 4. Si nginx_proxy_certbot: certbot --nginx -d {{ cms_fqdn }} --non-interactive --agree-tos
-#            -m {{ nginx_proxy_email }}  (creates: /etc/letsencrypt/live/{{ cms_fqdn }})
-# TODO(A) 5. Verificar desde fuera: curl -I http://{{ cms_fqdn }}
+- name: Carpetas del reto ACME y de la página de error
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ nginx_proxy_acme_dir }}"
+    - "{{ nginx_proxy_paginas_dir }}"
+
+- name: Página que se muestra si web01 no responde por el túnel (502/504)
+  ansible.builtin.template:
+    src: no-disponible.html.j2
+    dest: "{{ nginx_proxy_paginas_dir }}/no-disponible.html"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Quitar el sitio por defecto de Ubuntu
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recargar nginx
+
+- name: Sitio del CMS (primera pasada, con HTTPS solo si ya hay certificado)
+  ansible.builtin.include_tasks: sitio.yml
+
+- name: Servicio nginx habilitado y arrancado
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+
+# Let's Encrypt consulta el DNS público: si el nombre todavía apunta al parking de name.com (o la
+# delegación no ha propagado), pedir el certificado fallaría y gastaría intentos del límite semanal.
+- name: Comprobar que {{ cms_fqdn }} ya resuelve a esta EC2 desde Internet
+  ansible.builtin.command: "dig +short {{ cms_fqdn }} A @{{ nginx_proxy_resolvedor }}"
+  register: nginx_proxy_dns
+  changed_when: false
+  when: nginx_proxy_certbot
+
+- name: Pedir el certificado de Let's Encrypt (validación HTTP-01 por el puerto 80)
+  ansible.builtin.command: >-
+    certbot certonly --webroot -w {{ nginx_proxy_acme_dir }} -d {{ cms_fqdn }}
+    --non-interactive --agree-tos --register-unsafely-without-email
+    {{ '--staging' if nginx_proxy_certbot_staging else '' }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ cms_fqdn }}/fullchain.pem"
+  when:
+    - nginx_proxy_certbot
+    - nginx_proxy_ip in nginx_proxy_dns.stdout_lines
+
+- name: Avisar si el certificado quedó pendiente
+  ansible.builtin.debug:
+    msg: >-
+      {{ cms_fqdn }} resuelve a '{{ nginx_proxy_dns.stdout_lines | join(', ') }}' y no a {{ nginx_proxy_ip }}:
+      el sitio queda solo en HTTP. Volver a correr 'make proxy' cuando la delegación (o el registro A) esté lista.
+  when:
+    - nginx_proxy_certbot
+    - nginx_proxy_ip not in nginx_proxy_dns.stdout_lines
+
+# certbot instala certbot.timer, que renueva dos veces al día; este gancho recarga Nginx al renovar
+- name: Recargar Nginx después de cada renovación
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/recargar-nginx
+    content: |
+      #!/bin/sh
+      systemctl reload nginx
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Sitio del CMS (segunda pasada, ya con el certificado si se obtuvo)
+  ansible.builtin.include_tasks: sitio.yml
+
+- name: Verificar Nginx localmente (sin depender del DNS)
+  ansible.builtin.command: >-
+    curl -s -o /dev/null -w '%{http_code}' -H 'Host: {{ cms_fqdn }}' http://127.0.0.1/.well-known/acme-challenge/no-existe
+  register: nginx_proxy_local
+  changed_when: false
+  failed_when: nginx_proxy_local.stdout != '404'
+
+# No es un error si web01 todavía no está conectado a la VPN (lo instala B): solo se avisa
+- name: Comprobar si web01 responde por el túnel
+  ansible.builtin.command: >-
+    curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H 'Host: {{ cms_fqdn }}' http://{{ web01_ip_vpn }}/
+  register: nginx_proxy_web01
+  changed_when: false
+  failed_when: false
+
+- name: Estado del destino
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'web01 responde por el túnel (HTTP ' ~ nginx_proxy_web01.stdout ~ ')'
+         if nginx_proxy_web01.stdout not in ['', '000']
+         else 'web01 (' ~ web01_ip_vpn ~ ') no responde: ¿está conectado web01.ovpn? Nginx mostrará la página 502' }}

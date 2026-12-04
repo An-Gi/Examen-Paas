@@ -24,7 +24,7 @@ Las secciones §1 (Introducción), §7 (Lecciones aprendidas) y §8 (Bibliograf�
 
 ## Backlog por estudiante (horas estimadas)
 
-### Estudiante A — ~42 h
+### Estudiante A — ~49 h
 
 | Fase | Tarea | h | Depende de |
 |---|---|---:|---|
@@ -38,6 +38,10 @@ Las secciones §1 (Introducción), §7 (Lecciones aprendidas) y §8 (Bibliograf�
 | F3 | `01-dns-bind9`: zonas directa e inversa de `paas.internal` | 2 | F0 |
 | F3 | `02-ldap`: OpenLDAP + phpLDAPadmin, estructura y usuarios | 2,5 | F0 |
 | F3 | `03-email`: docker-mailserver + Roundcube, cuentas y prueba interna | 3,5 | DNS (MX) |
+| F3 | Spike de Windows Server: sin ISO ARM64 → AD en EC2 (ADR-0004) | 1 | F2 |
+| F3 | AD en EC2 (`terraform/ad.tf`): arranque en 4 etapas (dc01, bosque `ad.paas.internal`, OUs y usuarios, AD CS para LDAPS) | 3 | F2 |
+| F3 | Sincronizador AD → OpenLDAP (Python, LDAPS verificado, altas/cambios/bajas) y cliente VPN `docker01` | 2,5 | AD + `02-ldap` |
+| F3 | Prueba conjunta en `docker01` con el AD real (juntos) | 0,5 | AD + `docker01` de B |
 | F5 | BIND autoritativo de `examenpaas.tech` en la EC2 (rol de Ansible, SG 53/udp+tcp) y delegación en name.com: **cambiar los NS temprano** | 2,5 | F2 |
 | F5 | Registro A público, rol `nginx_proxy`, certbot y prueba de extremo a extremo | 5 | F2 + web01 de B |
 | F6 | Extra: `08-schleuder`, lista cifrada sobre el Email (llaves GPG de los miembros, prueba de reenvío re-cifrado) | 4 | Email |

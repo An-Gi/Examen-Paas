@@ -1,0 +1,19 @@
+; {{ ansible_managed }}
+; Zona pública {{ dominio_publico }} — Estudiante A (Fase 5). Subir bind_publico_serial en cada cambio.
+$TTL {{ bind_publico_ttl }}
+@   IN  SOA ns1.{{ dominio_publico }}. {{ bind_publico_correo_admin }}. (
+            {{ bind_publico_serial }} ; serial
+            3600       ; refresh
+            900        ; retry
+            604800     ; expire
+            300 )      ; TTL negativo
+; Dos NS, como exige el registro .tech; ambos son esta EC2 (sin redundancia real: limitación documentada)
+    IN  NS  ns1.{{ dominio_publico }}.
+    IN  NS  ns2.{{ dominio_publico }}.
+; Solo Let's Encrypt puede emitir certificados para este dominio
+    IN  CAA 0 issue "letsencrypt.org"
+
+ns1 IN  A   {{ bind_publico_ip }}
+ns2 IN  A   {{ bind_publico_ip }}
+; CMS público: Nginx en esta misma EC2 -> túnel VPN -> web01 ({{ web01_ip_vpn }})
+cms IN  A   {{ bind_publico_ip }}

@@ -1,0 +1,58 @@
+# Rol bind_publico — Estudiante A (Fase 5)
+# BIND9 autoritativo para el dominio público examenpaas.tech en la EC2 (enunciado: "servicio de DNS con
+# zonas para el dominio seleccionado, utilizando BIND"; pregunta #9: DNS dedicado, ADR-0003 §5).
+# name.com delega el dominio aquí con los registros glue ns1/ns2.examenpaas.tech -> IP fija.
+# Solo autoritativo: no hace recursión para nadie (evita ser un resolvedor abierto usable en ataques
+# de amplificación DNS).
+# Demo: dig +trace cms.examenpaas.tech   |   dig @<ip_publica> examenpaas.tech SOA +norec
+---
+- name: Instalar BIND9
+  ansible.builtin.apt:
+    name: [bind9, bind9-utils]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Opciones globales (autoritativo, sin recursión ni transferencias)
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  notify: Recargar bind
+
+- name: Declarar la zona del dominio público
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: Recargar bind
+
+- name: Archivo de zona (validado con named-checkzone antes de instalarlo)
+  ansible.builtin.template:
+    src: db.zona.j2
+    dest: "/etc/bind/db.{{ dominio_publico }}"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ dominio_publico }} %s"
+  notify: Recargar bind
+
+- name: Servicio named habilitado y arrancado
+  ansible.builtin.systemd:
+    name: named
+    enabled: true
+    state: started
+
+- name: Aplicar recargas pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Verificar que la zona responde con autoridad
+  ansible.builtin.command: "dig @127.0.0.1 {{ dominio_publico }} SOA +norec +short"
+  register: bind_publico_soa
+  changed_when: false
+  failed_when: bind_publico_serial | string not in bind_publico_soa.stdout

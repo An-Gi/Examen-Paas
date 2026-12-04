@@ -1,3 +1,12 @@
 ---
-nginx_proxy_certbot: false        # TODO(A): true cuando el registro A ya resuelva a la IP elástica
-nginx_proxy_email: "CAMBIAR@ejemplo.com"
+# Certificado de Let's Encrypt para {{ cms_fqdn }}. El rol solo lo pide cuando el nombre ya resuelve,
+# desde Internet, a la IP de esta EC2 (Let's Encrypt la valida por HTTP en el puerto 80).
+nginx_proxy_certbot: true
+# true durante las pruebas: certificados de staging (no confiables, sin el límite de 5 por semana
+# para el mismo nombre). Para cambiar a uno real, borrar /etc/letsencrypt/{live,archive,renewal}/{{ cms_fqdn }}*.
+nginx_proxy_certbot_staging: false
+# Resolvedor público con el que se comprueba que el nombre ya apunta aquí (no el de la EC2)
+nginx_proxy_resolvedor: 1.1.1.1
+nginx_proxy_ip: "{{ ansible_host }}"
+nginx_proxy_acme_dir: /var/www/acme
+nginx_proxy_paginas_dir: /var/www/paas

@@ -278,6 +278,20 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 | Sincronizador con `AD_SYNC_PASSWORD=copiar-del-gestor` | Se detiene: "tiene el valor de ejemplo" |
 | Sincronizador sin `ad-ca.crt` | `falta /ad-ca/ad-ca.crt: correr una vez 'sincronizador --obtener-ca'` |
 
+**Prueba conjunta en `docker01` con el AD real (2026-12-01, A y B; capturas en el equipo):**
+
+| Prueba | Resultado |
+|---|---|
+| `docker01.ovpn` en `docker01` (`openvpn-client@docker01`) | Conectado con `10.8.0.30`; `ping 172.31.0.50` responde |
+| Instalación del AD (4 etapas) | ~25 min; LDAPS 636 abierto desde la VPN |
+| `./compose.sh 02-ldap run --rm -u root sincronizador --obtener-ca` | Raíz `PAAS-AD-CA` guardada; la huella SHA-256 coincide con la del almacén de raíces del AD |
+| `./compose.sh 02-ldap up -d` | Altas de `ana.mora` y `luis.vargas` |
+| Escritorio remoto al AD por un túnel SSH a través de `docker01` (`ssh -L 3389:172.31.0.50:3389`): usuario nuevo, cambio de apellido y usuario deshabilitado | `alta`, `cambio` y `baja` en `docker logs ldap_sincronizador` |
+
+**Problemas de la prueba conjunta:**
+1. **`tls-crypt unwrap error: packet authentication failed`** en el servidor VPN: `web01` y `docker01` tenían los `.ovpn` de pruebas anteriores. Cada `terraform apply` crea una EC2 nueva con una PKI nueva, así que los perfiles viejos dejan de servir. Se instalaron los del día y conectaron. **El día de la defensa hay que repetirlo.**
+2. **El log del AD terminó con un error en la etapa 3** (`Get-PfxCertificate: Command cannot find any of the specified files`). `certutil -ca.cert` no llegó a exportar la raíz (el servicio de la CA aún no respondía) y el script se cortó antes de la etapa 4. El AD y LDAPS sí funcionaban: solo faltaba la línea con la huella. La huella se leyó a mano con `Get-ChildItem Cert:\LocalMachine\Root`. El script ahora la lee de ese almacén y espera a que aparezca, sin depender de `certutil`.
+
 ### Correo (docker-mailserver + Roundcube) — Estudiante A
 
 `docker/03-email`: docker-mailserver 16.0.1 (Postfix para SMTP y Dovecot para IMAP) y Roundcube 1.6.22 como correo web. Son dos contenedores, pero **un** servicio del enunciado (pregunta #2). Ambas imágenes tienen arm64 (ADR-0002).
@@ -495,6 +509,61 @@ k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/ins
 | `sha256(WORDPRESS_AUTH_KEY)` en cada réplica | El mismo valor en las 3: las salts vienen del Secret |
 
 ## Acceso público al CMS con dominio — Estudiante A
+
+```
+navegador ──DNS──► ns1.examenpaas.tech (BIND en la EC2) ── cms = 13.58.25.199
+navegador ──HTTPS──► 13.58.25.199 (Nginx en la EC2, TLS de Let's Encrypt)
+                         └─HTTP por el túnel OpenVPN──► web01 10.8.0.20:80 (Apache + WordPress)
+```
+
+El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para publicarlo, `web01` se conecta como **cliente** a la VPN de AWS (`web01.ovpn`, IP fija `10.8.0.20`, sin `redirect-gateway`). La EC2 sí es alcanzable desde Internet, así que hace de puerta de entrada.
+
+### IP fija y DNS autoritativo
+
+- **IP fija.** `terraform/ip-publica` reserva la IP elástica `13.58.25.199` en un estado de Terraform aparte, así que **sobrevive a los `destroy`** de la VPN. El `main.tf` principal la busca por su etiqueta y la asocia a la EC2 en cada `apply`. Sin esto, la IP cambiaría en cada prueba y habría que volver a delegar el dominio, lo que tarda hasta 48 h. Costo: ~USD 0,005/h mientras no esté asociada.
+- **BIND autoritativo** (rol `bind_publico`, `make dns-publico`). Sirve la zona `examenpaas.tech` (`ns1`, `ns2`, `cms` → IP fija, más `CAA` que solo permite certificados de Let's Encrypt).
+  - Medidas de seguridad: no hace recursión (no es un resolvedor abierto que se pueda usar en ataques de amplificación), no permite transferencias de zona, oculta la versión y limita la tasa de respuestas.
+  - La zona se valida con `named-checkzone` antes de instalarse.
+- **Delegación en name.com.** Primero se registran los *glue* `ns1`/`ns2.examenpaas.tech` → IP fija, y después se cambian los *nameservers* del dominio a esos dos nombres.
+
+### Reverse proxy (rol `nginx_proxy`, `make proxy`)
+
+- Nginx en la EC2 **termina TLS** y reenvía por HTTP a `10.8.0.20` a través del túnel, que ya va cifrado por OpenVPN. La petición sale de la EC2 con su IP del túnel, `10.8.0.1`, que es la única desde la que WordPress acepta `X-Forwarded-Proto: https` (ver *Servidor web y CMS*). Por eso los enlaces del sitio salen en `https://cms.examenpaas.tech`.
+- **Certificado de Let's Encrypt** con `certbot certonly --webroot` (reto HTTP-01 en el puerto 80):
+  - El rol solo lo pide si `cms.examenpaas.tech` ya resuelve a la EC2 desde Internet (lo comprueba con `dig @1.1.1.1`). Si no, deja el sitio en HTTP y avisa, para no gastar intentos del límite de Let's Encrypt (5 certificados por semana para el mismo nombre).
+  - Nginx se configura en dos pasadas: primero HTTP, para que Let's Encrypt pueda validar el dominio, y después HTTP → HTTPS.
+  - `certbot.timer` renueva el certificado automáticamente, y un gancho recarga Nginx cuando lo hace.
+- **Protecciones:**
+  - Una petición a la IP sin el nombre recibe `444`: Nginx cierra la conexión sin responder, como ocurre con los bots que recorren Internet.
+  - En TLS, un nombre ajeno se rechaza en el saludo (`ssl_reject_handshake`).
+  - Se oculta la versión de Nginx y solo se aceptan TLS 1.2 y 1.3.
+  - **Sin HSTS:** si el certificado fallara el día de la defensa, el navegador no dejaría entrar ni por HTTP.
+- **Si `web01` no está conectado**, Nginx responde en ≤ 5 s con una página 502 propia ("el proxy funciona, pero no llega a `web01` por el túnel"), en lugar de dejar la conexión colgada. En la demo, esto separa los dos puntos de falla: AWS o túnel.
+
+**Pruebas locales (2026-11-30, `nginx:1.24`, la versión de Ubuntu 24.04):** las dos variantes de la configuración (sin certificado y con certificado) pasan `nginx -t`.
+
+| Prueba | Resultado |
+|---|---|
+| `curl http://<ip>/` sin nombre | Conexión cerrada (`444`) |
+| `curl -H 'Host: cms.examenpaas.tech' http://…/wp-login.php` | `301` → `https://cms.examenpaas.tech/wp-login.php` |
+| TLS con SNI `otro.com` | Saludo rechazado |
+| `https://cms.examenpaas.tech` con `web01` apagado | `502` con la página propia en 0,06 s |
+
+**Prueba real de extremo a extremo (2026-12-01, A y B):**
+
+| Prueba | Resultado |
+|---|---|
+| Delegación en el registro `.tech` | `NS ns1/ns2.examenpaas.tech` con *glue* `13.58.25.199` |
+| `dig +norec cms.examenpaas.tech @13.58.25.199` | Bandera `aa` (respuesta autoritativa) → `13.58.25.199` |
+| `dig cms.examenpaas.tech @1.1.1.1` y `@8.8.8.8` | `13.58.25.199`: resuelve desde Internet |
+| `make proxy` | Certificado de Let's Encrypt (emisor `YE1`, válido hasta el 2027-03-02) obtenido en la primera pasada |
+| `http://cms.examenpaas.tech/` | `301` → `https://` |
+| `https://cms.examenpaas.tech/` sin `web01` | `502` con la página propia; certificado válido (`verify=0`) |
+| `web01.ovpn` instalado (`openvpn-client@web01`) | `10.8.0.20`; desde la EC2: `ping` 3/3 (~92 ms) y HTTP `200` por el túnel |
+| `https://cms.examenpaas.tech/` con `web01` | `200`, sitio "PaaS website"; todos los enlaces en `https://cms.examenpaas.tech` |
+| Teléfono con datos móviles (sin Wi-Fi) | Sitio con candado, `/wp-admin` y redirección de HTTP a HTTPS (capturas en el equipo) |
+
+`dig +trace` desde la red de A no funcionó porque su router no deja consultar directamente a los servidores raíz; la cadena se comprobó por partes (registro `.tech` y luego nuestro BIND).
 
 ## Extras
 

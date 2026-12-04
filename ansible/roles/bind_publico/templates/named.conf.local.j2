@@ -1,0 +1,5 @@
+// {{ ansible_managed }}
+zone "{{ dominio_publico }}" {
+    type master;
+    file "/etc/bind/db.{{ dominio_publico }}";
+};

@@ -1,0 +1,32 @@
+# Genera el sitio del CMS según exista o no el certificado. Se incluye dos veces desde main.yml.
+---
+- name: ¿Ya existe el certificado de {{ cms_fqdn }}?
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ cms_fqdn }}/fullchain.pem"
+  register: nginx_proxy_cert
+
+- name: Configuración del sitio
+  ansible.builtin.template:
+    src: cms.conf.j2
+    dest: /etc/nginx/sites-available/cms.conf
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    nginx_proxy_tls: "{{ nginx_proxy_cert.stat.exists }}"
+  notify: Recargar nginx
+
+- name: Habilitar el sitio
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/cms.conf
+    dest: /etc/nginx/sites-enabled/cms.conf
+    state: link
+  notify: Recargar nginx
+
+# nginx -t valida la configuración completa: si falla, el play se detiene y Nginx sigue con la anterior
+- name: Validar la configuración de Nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Aplicar recargas pendientes
+  ansible.builtin.meta: flush_handlers
