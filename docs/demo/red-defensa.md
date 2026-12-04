@@ -12,7 +12,8 @@ Toma de pared TEC (DHCP 172.30.16.0/20, DNS del TEC)
    [WAN] Linksys E1200 V2 · DD-WRT · NAT
         │ 192.168.50.1/24
         ├── LAN 1 (cable) ── Mac anfitrión (adaptador USB, 192.168.50.x)
-        │                      ├── VirtualBox host-only 10.10.10.0/24 (db01, web01, docker01, k8s01)
+        │                      ├── VirtualBox host-only 10.10.10.0/24 (db01, web01, docker01, k8s01, files01)
+        │                      ├── VirtualBox red interna wan-dhcp 10.10.20.0/24 (cliente-dhcp, DHCP de docker01)
         │                      └── VirtualBox NAT de cada VM → sale por el Mac → router
         └── Wi-Fi 2.4 GHz WPA2-AES ── teléfono (cliente OpenVPN TUN)
                                          │

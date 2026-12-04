@@ -115,6 +115,10 @@ openssl verify -CAfile certs/ca.crt certs/web01.crt        # certs/web01.crt: OK
 - `ext_servidor` fija `CA:FALSE` y `extendedKeyUsage = serverAuth`: el certificado no puede firmar otros, aunque el CSR lo pidiera.
 - `copy_extensions = copy` trae el SAN del CSR. Una extensión del CSR solo se copia si `ext_servidor` no la define, así que un CSR que pidiera `CA:TRUE` no lo conseguiría. El riesgo que queda es que acepte nombres arbitrarios en el SAN; por eso la CA solo firma CSRs que generamos nosotros.
 - La vigencia es de 397 días, el máximo que aceptan los navegadores para un certificado de servidor.
+- `default_md = sha256`: la firma usa SHA-256 (SHA-1 ya no lo acepta ningún navegador).
+- `policy = politica_flexible`: del sujeto solo se exige el `CN`. País y organización son opcionales porque los navegadores validan contra el SAN.
+- `unique_subject = no`: permite volver a firmar un certificado con el mismo `CN` (por ejemplo, al renovar `web01` o al agregarle un nombre al SAN) sin revocar el anterior.
+- `subjectKeyIdentifier` y `authorityKeyIdentifier`: cada certificado lleva la huella de su propia llave y de la llave de la CA que lo firmó. Así el cliente encuentra el emisor correcto aunque haya más de una CA con el mismo nombre.
 
 **5. Distribución.**
 - `nativo/desplegar.sh web01` copia a la VM `ca.crt`, `web01.crt` y `web01.key`. La llave de la CA nunca sale del Mac. El instalador deja el certificado en `/etc/ssl/paas/web01.crt` (644) y la llave en `/etc/ssl/private/web01.key` (640, `root:ssl-cert`).
