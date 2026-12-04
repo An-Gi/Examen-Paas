@@ -8,4 +8,12 @@ default_transport = error:5.7.1 Este servidor solo entrega correo dentro de paas
 # envían por 587/465 con usuario y contraseña; si llega por el 25 "de" usuario1, es una suplantación.
 # SPOOF_PROTECTION solo cubre a los usuarios autenticados, por eso hace falta esta regla.
 # Solo afecta al 25: 587 y 465 usan sus propias reglas (mua_sender_restrictions en master.cf).
-smtpd_sender_restrictions = check_sender_access inline:{ { paas.internal = REJECT 5.7.1 Remitente de paas.internal sin autenticar: enviar por 587 con usuario y clave } }, $dms_smtpd_sender_restrictions
+#
+# Excepción: Schleuder (08-schleuder, IP fija en la red paas-correo) entrega por el 25 el correo de las
+# listas con remitentes de listas.paas.internal. Solo esa IP; desde cualquier otra se sigue rechazando.
+smtpd_sender_restrictions = check_client_access inline:{ { 10.210.250.25 = OK } }, check_sender_access inline:{ { paas.internal = REJECT 5.7.1 Remitente de paas.internal sin autenticar: enviar por 587 con usuario y clave } }, $dms_smtpd_sender_restrictions
+
+# Listas cifradas (08-schleuder, extra): el correo para @listas.paas.internal no se guarda aquí; se
+# reenvía al contenedor de Schleuder. transport_maps tiene prioridad sobre el default_transport de arriba.
+relay_domains = listas.paas.internal
+transport_maps = inline:{ { listas.paas.internal = smtp:[schleuder]:25 } }

@@ -571,6 +571,49 @@ El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para
 
 ### Encrypted Mail List Server (Schleuder) — Estudiante A
 
+`docker/08-schleuder` monta una lista de correo cifrada con OpenPGP sobre el servidor de correo (`03-email`). La lista tiene **su propio par de llaves**:
+- los miembros le escriben cifrando con la llave pública de la lista;
+- Schleuder descifra el mensaje, verifica la firma del remitente y envía **una copia cifrada con la llave de cada miembro**.
+
+En ningún buzón ni en el disco del servidor queda el texto en claro.
+
+```
+usuario1 ──587 (auth)──► docker-mailserver ──25──► Schleuder (Postfix → "schleuder work")
+                                                     │ descifra, verifica firma, re-cifra por miembro
+usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
+```
+
+- **Imagen propia** sobre Debian trixie (paquete `schleuder` 5.0.1, arm64), porque no hay imagen oficial.
+  - Su Postfix solo **recibe** para `listas.paas.internal` y le pasa cada mensaje a `schleuder work` (transporte `pipe`).
+  - Schleuder envía directamente a docker-mailserver, con STARTTLS verificado contra la raíz de nuestra CA.
+  - El certificado y la clave de la API se generan en el primer arranque, dentro del volumen: no quedan en la imagen ni en Git.
+- **En docker-mailserver** (`03-email/postfix-main.cf`): `relay_domains` + `transport_maps` reenvían `@listas.paas.internal` al contenedor `schleuder`. El DNS interno tiene `listas IN MX 10 mail.paas.internal.`
+- **Seguridad:**
+  - La regla de B rechaza en el puerto 25 los remitentes `paas.internal` sin autenticar. Schleuder es la única excepción, y solo desde su **IP fija** (`10.210.250.25`, en la red `paas-correo` con subred fija `10.210.250.0/24`).
+  - El Postfix de Schleuder no hace *relay* y no publica puertos.
+  - No se consultan servidores de llaves en Internet: las llaves las carga el administrador.
+- **Administración** con `08-schleuder/lista.sh crear|suscribir|ver`, que usa `schleuder-cli` dentro del contenedor. La versión 0.1.0 que trae Debian no deduce la huella de una llave con subllave de cifrado, y su `keys import` falla con Schleuder 5. Por eso el script la calcula con `gpg` y la asigna explícitamente.
+- **Roundcube con Enigma** (OpenPGP en el navegador): cada usuario crea o importa su llave en *Configuración → PGP Keys*, y lee y escribe a la lista cifrado.
+  - Limitación: Enigma guarda la llave privada en el servidor web, protegida con la frase de paso. En un uso real se usaría un cliente local (Thunderbird).
+
+**Pruebas (2026-12-01, `docker` del Mac con la misma configuración y una CA de prueba):**
+
+| Prueba | Resultado |
+|---|---|
+| `usuario1` envía por el 587 (STARTTLS verificado) un mensaje firmado y cifrado a `cifrada@listas.paas.internal` | docker-mailserver lo pasa a Schleuder (`relay=schleuder[10.210.250.25]:25`) y llega una copia a `usuario1` y otra a `usuario2` |
+| Copia de `usuario2` leída por IMAP 993 | `multipart/encrypted`, cifrada **solo** a la subllave de `usuario2`. Al descifrarla aparecen el texto original y `Sig: Good signature from … usuario1` |
+| Descifrar la copia de `usuario2` con la llave de `usuario1` | `No secret key` |
+| Maildir de `usuario2` en el servidor | Solo `BEGIN PGP MESSAGE`, sin el texto |
+| Otro contenedor envía por el 25 como `cifrada-bounce@listas.paas.internal` | `554 5.7.1 Sender address rejected` |
+| Usar el Postfix de Schleuder como relay hacia `gmail.com` | `454 Relay access denied` |
+| Correo a una lista inexistente | Rebote al remitente (vuelve por docker-mailserver) |
+| Roundcube: login de `usuario2` → *PGP Keys* | Página de Enigma con *Create* / *Import* |
+
+**Problemas encontrados al probar:**
+1. Escribí `inline:{ clave = valor }` sin las llaves internas que exige Postfix cuando hay espacios. La búsqueda en `transport_maps` fallaba **para todo el correo**, no solo el de la lista (`451 Temporary lookup failure`). Se corrigió a `inline:{ { clave = valor } }`.
+2. Schleuder no podía entregar (`Net::ReadTimeout`): *postscreen* de docker-mailserver retrasa el saludo del 25 unos 6 s, y la librería de Ruby espera 5 s. Se subió `read_timeout` a 30 s.
+3. Un montaje de un solo archivo (`postfix-main.cf`) no ve el archivo nuevo si se reemplaza, porque cambia el inodo. Después de un `desplegar.sh` que cambie ese archivo hay que hacer `./compose.sh 03-email up -d --force-recreate mailserver`.
+
 ### DHCP (dhcpd) — Estudiante B
 
 `docker/07-dhcp`: ISC dhcpd 4.4 (`networkboot/dhcpd:1.3.0`) en `docker01`. El enunciado dice que el DHCP "se publicará para la WAN" y puede estar fuera de la LAN, así que sirve en una **red interna de VirtualBox aparte**, `wan-dhcp` (`10.10.20.0/24`), y no en `lan-paas`, donde ya responde el DHCP de vmnet ([ADR-0003 §3](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Detalle y preguntas de defensa en [`docker/07-dhcp/README.md`](../docker/07-dhcp/README.md).

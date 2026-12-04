@@ -12,8 +12,8 @@ cd "$(dirname "$0")"
 
 [[ -f .env ]] || { echo "Falta docker/.env  ->  cp .env.example .env"; exit 1; }
 
-# 08-schleuder se suma cuando exista. FTP y SMB ya no: el FileServer está en files01.
-SERVICIOS=(01-dns-bind9 02-ldap 03-email 04-owncloud 07-dhcp)
+# 08-schleuder va después de 03-email: se une a su red paas-correo. FTP y SMB ya no: el FileServer está en files01.
+SERVICIOS=(01-dns-bind9 02-ldap 03-email 04-owncloud 07-dhcp 08-schleuder)
 objetivo="${1:?Uso: ./compose.sh <carpeta|todos> <comando...>}"
 shift
 

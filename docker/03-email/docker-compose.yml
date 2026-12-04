@@ -78,16 +78,30 @@ services:
       # Permite entrar como "usuario1" sin escribir @paas.internal
       ROUNDCUBEMAIL_USERNAME_DOMAIN: ${DOMINIO_LAN:-paas.internal}
       ROUNDCUBEMAIL_DB_TYPE: sqlite
+      # enigma: OpenPGP en el navegador, para la demo de la lista cifrada (08-schleuder). Cada usuario
+      # genera o importa su par de llaves en Configuración > Llaves (quedan en roundcube_enigma).
+      ROUNDCUBEMAIL_PLUGINS: archive,zipdownload,enigma
     ports:
       - "${IP_DOCKER01:-10.10.10.30}:8082:80"
     volumes:
       - roundcube_data:/var/roundcube/db
+      - roundcube_enigma:/var/roundcube/enigma
       # Confía en la raíz de nuestra CA al conectarse a IMAP y SMTP (ver roundcube/tls.inc.php)
       - ./roundcube/tls.inc.php:/var/roundcube/config/tls.inc.php:ro
       - ./tls/ca.crt:/etc/ssl/paas/ca.crt:ro
+
+# Nombre y subred fijos: 08-schleuder se une a esta red con una IP fija (10.210.250.25), la única a la
+# que el 25 le acepta remitentes de paas.internal sin usuario. Dentro del pool de Docker (10.210.0.0/16).
+networks:
+  default:
+    name: paas-correo
+    ipam:
+      config:
+        - subnet: 10.210.250.0/24
 
 volumes:
   mail_data:
   mail_state:
   mail_logs:
   roundcube_data:
+  roundcube_enigma:

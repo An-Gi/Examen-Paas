@@ -14,7 +14,7 @@ Todos corren en `docker01` (10.10.10.30). Los puertos se publican **solo en esa 
 | — | `90-respaldo-smb` | Respaldo del FileServer · SMB (perfil `respaldo`) | B | `SERVIDOR=10.10.10.30 probar-montajes.sh smb` | ✅ respaldo, apagado (no se cuenta, C1) |
 | — | [`freebsd/`](../freebsd/README.md) | **FileServer · FTP + SMB + NFS en jails de FreeBSD** (`files01`) | B | `probar-montajes.sh todos` desde `web01` | ✅ los tres montajes probados (2026-12-01) |
 | 7 | [`07-dhcp`](07-dhcp/README.md) | DHCP · DHCPD (extra), en la red interna `wan-dhcp` | B | `cliente-dhcp` recibe `10.10.20.100` (DORA en `docker logs dhcpd`) | ✅ probado (2026-12-01) |
-| 8 | `08-schleuder` | Encrypted Mail List · Schleuder (extra) | A | Correo cifrado a la lista llega re-cifrado a cada miembro | ⬜ |
+| 8 | `08-schleuder` | Encrypted Mail List · Schleuder (extra) | A | Correo cifrado a la lista llega re-cifrado a cada miembro | 🟨 probado en el Docker del Mac; falta desplegarlo en `docker01` |
 | — | `extras/uptime-kuma` | Panel de apoyo (no se cuenta como servicio) | B | Todos los servicios en verde | ⬜ |
 
 Se montan **ocho servicios del enunciado** para que el 30 % y los extras no dependan de si el profesor cuenta FTP y SMB como uno o como dos ([ADR-0003](../docs/decisiones/0003-alcance-servicios-respuestas-profesor.md)). Prometheus + Grafana (`extras/monitoreo`) ya no es extra: no está en el enunciado.
@@ -49,6 +49,7 @@ sudo bash ~/paas/docker/instalar-docker.sh      # Docker oficial + Compose; zekk
 bash ~/paas/docker/generar-env.sh               # .env con contraseñas aleatorias -> pasarlas al gestor
 ./compose.sh 04-owncloud up -d                  # y así cada servicio
 bash 03-email/crear-cuentas.sh                  # cuentas de correo, ANTES del up de 03-email
+./compose.sh 08-schleuder up -d --build         # extra: lista cifrada, DESPUÉS de 03-email (red paas-correo)
 # El certificado del correo lo firma B en su Mac antes del desplegar.sh:
 #   bash ca/scripts/ca.sh csr mail && bash ca/scripts/ca.sh firmar mail && bash docker/03-email/preparar-tls.sh
 ```

@@ -162,7 +162,7 @@ ps=$(en $IP_docker01 "docker ps -a --format '{{.Names}}|{{.Status}}'" 2>/dev/nul
 if [[ -z $ps ]]; then
   falla "No se pudo leer 'docker ps' en docker01"
 else
-  for c in bind9 openldap phpldapadmin mailserver roundcube owncloud owncloud_mariadb owncloud_redis dhcpd ldap_sincronizador; do
+  for c in bind9 openldap phpldapadmin mailserver roundcube schleuder owncloud owncloud_mariadb owncloud_redis dhcpd ldap_sincronizador; do
     st=$(printf '%s\n' "$ps" | awk -F'|' -v n="$c" '$1==n{print $2}')
     if [[ $c == ldap_sincronizador && $SIN_EC2 == 1 ]]; then
       omitido "contenedor ldap_sincronizador (necesita el AD en la EC2): '${st:-no existe}'"; continue
