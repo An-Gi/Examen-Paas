@@ -4,11 +4,13 @@ Red de servicios segura, virtualizada en una sola máquina física:
 
 - **Servicios nativos** (sin contenedores): MySQL en `db01` y Apache + PHP + WordPress en `web01`, con HTTP y HTTPS firmado por una **CA propia (OpenSSL)**.
 - **6 servicios con Docker Compose** en `docker01`.
+- **FileServer** (FTP, SMB y NFS) en jails de **FreeBSD** (`files01`), como pidió el profesor (ADR-0003).
 - **WordPress en Kubernetes** (k3s) en `k8s01`.
 - **VPN OpenVPN (TCP/TAP) en AWS**, desplegada con **Terraform + Ansible**.
 - **Acceso público al CMS** con nombre de dominio: `cms.examenpaas.tech` → EC2 (Nginx) → túnel VPN → `web01`.
+- **Extras:** DHCP (red interna `wan-dhcp`) y lista de correo cifrada (Schleuder).
 
-> **Estado actual: Fase 0 (preparación).** Empezar por [`docs/fase-0.md`](docs/fase-0.md).
+> **Estado actual: Fase 7 (preparación de la defensa).** Ensayo general paso a paso: [`docs/demo/ensayo-general.md`](docs/demo/ensayo-general.md). Para montar el proyecto desde cero, empezar por [`docs/fase-0.md`](docs/fase-0.md).
 
 ## Equipo
 
@@ -87,13 +89,13 @@ Cada carpeta tiene un `README.md` con: responsable, criterios de "terminado", **
 
 | Rubro | Peso | Responsable | Carpeta | Estado |
 |---|---|---|---|---|
-| 6 servicios con Docker Compose | 30 % | A (3) + B (3) | `docker/` | 🟨 (B: 3/3 ✅) |
+| 6 servicios con Docker Compose | 30 % | A (DNS, LDAP, Email) + B (OwnCloud, FileServer) | `docker/`, `freebsd/` | 🟨 DNS, Email, OwnCloud y FileServer ✅ · LDAP + AD: falta la prueba conjunta en `docker01` |
 | DB + WebServer + CMS sin contenedores | 20 % | B | `nativo/`, `ca/` | ✅ |
-| VPN con IaC (Terraform + Ansible) | 20 % | A | `terraform/`, `ansible/` | ⬜ |
+| VPN con IaC (Terraform + Ansible) | 20 % | A | `terraform/`, `ansible/` | 🟨 probada de extremo a extremo el 2026-12-01; falta el ensayo general |
 | CMS con Kubernetes | 10 % | B | `k8s/` | ✅ |
-| Acceso público al CMS con dominio | 10 % | A | `dns-publico/`, `ansible/roles/nginx_proxy` | ⬜ |
-| Documentación | 10 % | A + B | `docs/` | ⬜ |
-| Extra (máx. 2 servicios, del enunciado) | +10 % | A (Schleuder) + B (DHCP) | `docker/07-dhcp`, `docker/08-schleuder` | 🟨 (B: DHCP ✅) |
+| Acceso público al CMS con dominio | 10 % | A | `dns-publico/`, `ansible/roles/bind_publico`, `ansible/roles/nginx_proxy` | 🟨 probado el 2026-12-01; en revisión (PR #21) |
+| Documentación | 10 % | A + B | `docs/` | 🟨 §1 y §4 casi completas; faltan §2, §3, §5–§8 y el PNG del diagrama |
+| Extra (máx. 2 servicios, del enunciado) | +10 % | A (Schleuder) + B (DHCP) | `docker/07-dhcp`, `docker/08-schleuder` | 🟨 DHCP ✅ · Schleuder en revisión (PR #22), falta desplegarlo en `docker01` |
 
 Leyenda: ⬜ pendiente · 🟨 en progreso · ✅ demostrable · 🔒 snapshot tomado
 
