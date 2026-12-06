@@ -1,6 +1,6 @@
 # Configuración de la CA raíz del examen — Estudiante B (Fase 1)
 # Se usa desde la carpeta ca/:  openssl ca -config openssl-ca.cnf ...
-# TODO(B): revisar cada valor y explicarlo en la documentación §4.
+# Cada valor está explicado en la documentación, §4 "Entidad certificadora (OpenSSL)".
 
 [ ca ]
 default_ca = CA_paas

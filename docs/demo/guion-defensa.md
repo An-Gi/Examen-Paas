@@ -4,6 +4,8 @@
 
 ## Antes de entrar (T−60 min)
 
+La corrida completa, con AWS y las pruebas manuales, está en [`ensayo-general.md`](ensayo-general.md). Esta lista es el resumen para el día de la defensa.
+
 - [ ] Las seis VMs encendidas (`db01`, `web01`, `docker01`, `k8s01`, `files01` y `cliente-dhcp`) y `bash docs/demo/chequeo-previo.sh --arrancar` sin ❌ (ver [Chequeo previo](#chequeo-previo)).
 - [ ] Snapshot `pre-defensa` en las seis VMs, tomado **después** del chequeo (sin `--live`, que falla con `NS_ERROR_FAILURE`).
 - [ ] Audio apagado en todas las VMs (el chequeo lo revisa): al conectar el proyector cambia la salida de audio del Mac y VirtualBox 7.2 tumba las VMs que tengan audio.
