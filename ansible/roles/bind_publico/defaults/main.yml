@@ -1,6 +1,10 @@
 # Valores por defecto del rol bind_publico (se sobrescriben en inventories/group_vars/all.yml)
 ---
 # Subir el serial (AAAAMMDDNN) en CADA cambio de la zona: los secundarios y cachés lo comparan
+# Subirlo a mano (AAAAMMDDNN) en cada cambio de la zona, también si cambia la IP fija (la zona usa
+# ansible_host). Es fijo a propósito: derivarlo de la fecha haría que cada corrida "cambie" la zona y
+# Ansible dejaría de ser idempotente. Sin servidores secundarios, un serial viejo solo retrasa la
+# actualización lo que dura el TTL (300 s).
 bind_publico_serial: 2026112801
 bind_publico_ttl: 300
 # IP pública fija (terraform/ip-publica): la del inventario generado por Terraform

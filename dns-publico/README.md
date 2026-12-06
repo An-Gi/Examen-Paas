@@ -34,9 +34,9 @@ Navegador (Internet) ──DNS──▶ cms.examenpaas.tech  A  <IP elástica>
 
 ## Terminado cuando
 
-- [ ] `curl -I https://cms.examenpaas.tech` → `200` desde fuera de la LAN
-- [ ] Al apagar el cliente VPN de `web01`, el sitio deja de responder (prueba de que pasa por el túnel)
-- [ ] El candado público es válido (Let's Encrypt)
+- [x] `curl -I https://cms.examenpaas.tech` → `200` desde fuera de la LAN (2026-12-01, también desde un teléfono con datos móviles)
+- [x] Al apagar el cliente VPN de `web01`, el sitio deja de responder (prueba de que pasa por el túnel): página 502 propia de Nginx (2026-12-01)
+- [x] El candado público es válido (Let's Encrypt, `verify=0`; 2026-12-01)
 
 ## Preguntas probables en la defensa
 

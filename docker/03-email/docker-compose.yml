@@ -98,6 +98,9 @@ networks:
     ipam:
       config:
         - subnet: 10.210.250.0/24
+          # Las IPs automáticas salen solo de .128-.255: ningún otro contenedor puede recibir la .25
+          # de Schleuder, aunque Schleuder esté abajo cuando se recrea esta red (sugerencia de B, #22)
+          ip_range: 10.210.250.128/25
 
 volumes:
   mail_data:
