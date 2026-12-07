@@ -2,8 +2,8 @@
 title: "Examen en casa — PaaS"
 subtitle: "Red de servicios segura virtualizada"
 author:
-  - "Estudiante A: Angie Esquivel (carné)"
-  - "Estudiante B: Alejandro Quesada (carné)"
+  - "Angie Esquivel (carné)"
+  - "Alejandro Quesada (carné)"
 date: "II-2026"
 lang: es
 toc: true
@@ -14,12 +14,12 @@ geometry: margin=2.5cm
 <!--
   Plantilla con las 9 secciones exactas que pide el enunciado. NO cambiar el orden ni los títulos.
   PDF: `make pdf`  → docs/build/documentacion.pdf
-  Responsables: §1, §7 y §8 A+B · §2, §3 A · §4 cada quien lo suyo · §5, §6 B · §9 A+B
+  Responsables: §1, §7 y §8 Angie y Alejandro · §2, §3 Angie · §4 cada quien lo suyo · §5, §6 Alejandro · §9 Angie y Alejandro
 -->
 
 # Introducción
 
-<!-- A+B · Redactada en el kick-off (Fase 0), con palabras propias. ¿Qué problema se resuelve y por qué? -->
+<!-- Angie y Alejandro · Redactada en el kick-off (Fase 0), con palabras propias. ¿Qué problema se resuelve y por qué? -->
 
 Las organizaciones rara vez dependen de un solo servicio: necesitan resolver nombres, guardar datos, publicar un sitio web, compartir archivos, comunicarse por correo y dar acceso remoto seguro a sus usuarios. Cada uno de esos servicios habla un protocolo distinto de la capa de aplicación (DNS, HTTP/HTTPS, SMTP/IMAP, FTP, SMB, LDAP, MySQL, OpenVPN), y el trabajo de un administrador de redes consiste tanto en ponerlos a funcionar como en lograr que convivan en una misma red sin estorbarse y sin exponer más de lo necesario.
 
@@ -34,11 +34,11 @@ El enunciado lista muchos servicios posibles, pero la evaluación premia seis re
 - **Una VPN OpenVPN (TCP, interfaz TAP) en Amazon Web Services**, creada y configurada como infraestructura como código con Terraform y Ansible.
 - **Acceso público al CMS** con el dominio **`examenpaas.tech`**: el tráfico llega a la instancia en AWS y viaja por el túnel VPN hasta el servidor web de la LAN.
 
-Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para explicar qué ocurre en la red cuando algo funciona y, sobre todo, cuando falla. Como la calificación depende de una defensa en la que ambos integrantes deben poder responder sobre cualquier parte, repartimos el trabajo por peso en la rúbrica (Estudiante A: la cadena AWS → VPN → dominio público y los servicios ligados al DNS; Estudiante B: la cadena WordPress → CA → Kubernetes y los servicios de archivos), pero cada cambio pasa por la revisión del otro. Este documento recoge el diseño, la instalación de cada servicio, las decisiones tomadas y lo aprendido en el proceso.
+Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para explicar qué ocurre en la red cuando algo funciona y, sobre todo, cuando falla. Como la calificación depende de una defensa en la que ambos integrantes deben poder responder sobre cualquier parte, repartimos el trabajo por peso en la rúbrica (Angie Esquivel: la cadena AWS → VPN → dominio público y los servicios ligados al DNS; Alejandro Quesada: la cadena WordPress → CA → Kubernetes y los servicios de archivos), pero cada cambio pasa por la revisión del otro. Este documento recoge el diseño, la instalación de cada servicio, las decisiones tomadas y lo aprendido en el proceso.
 
 # Ambiente de desarrollo
 
-<!-- A · Herramientas con su versión exacta (`make verificar` ayuda a obtenerlas). -->
+<!-- Angie · Herramientas con su versión exacta (`make verificar` ayuda a obtenerlas). -->
 
 | Herramienta | Versión | Uso |
 |---|---|---|
@@ -54,11 +54,11 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 | Windows Server | 2025 Full Base, inglés (AMI oficial de Amazon) | Active Directory (AD DS + AD CS) en EC2 |
 | Docker / Compose | | 6 servicios en contenedores |
 | k3s | | Kubernetes de un nodo |
-| OpenSSL | 4.0.3 (Homebrew, en el Mac de B) | Entidad certificadora |
+| OpenSSL | 4.0.3 (Homebrew, en el Mac de Alejandro) | Entidad certificadora |
 | MySQL Server | 8.4.13 (paquete de Ubuntu) | Base de datos en `db01` |
 | Apache / PHP | 2.4.66 / 8.5.4 | Servidor web en `web01` |
 | WordPress | 7.1.5 | CMS |
-| Imágenes de los servicios de A | `ubuntu/bind9:9.20-26.04`, `osixia/openldap:1.5.0`, `mailserver/docker-mailserver:16.0.1`, `roundcube/roundcubemail:1.6.22-apache`, Schleuder 5.0.1 (Debian trixie) | Servicios en Docker |
+| Imágenes de los servicios de Angie | `ubuntu/bind9:9.20-26.04`, `osixia/openldap:1.5.0`, `mailserver/docker-mailserver:16.0.1`, `roundcube/roundcubemail:1.6.22-apache`, Schleuder 5.0.1 (Debian trixie) | Servicios en Docker |
 | Git / GitHub | 2.54.0 | Control de versiones (PR con revisión cruzada) |
 | pandoc | 3.11 (con XeLaTeX) | Generación de este PDF |
 
@@ -66,7 +66,7 @@ Máquina anfitriona: _CPU, RAM, disco, SO._
 
 # Diseño
 
-<!-- A · Decisiones (resumen de docs/decisiones/), diagrama y justificación. -->
+<!-- Angie · Decisiones (resumen de docs/decisiones/), diagrama y justificación. -->
 
 ## Diagrama de red
 
@@ -82,7 +82,7 @@ Máquina anfitriona: _CPU, RAM, disco, SO._
 
 ### Plataforma de virtualización y direccionamiento
 
-**Contexto.** La única máquina con RAM suficiente es un Mac con Apple Silicon (ARM64). **Decisión** (ADR-0002): VirtualBox 7.2 con VMs Ubuntu 26.04 ARM64. Cada VM tiene dos NIC: **NAT** (salida a Internet, DNS en el reenviador `10.0.2.3`) y una red **host-only** `10.10.10.0/24` con IPs fijas, donde el Mac es `10.10.10.1`. Todas las redes son privadas (RFC 1918) y **no se solapan**, porque se enrutan entre sí: LAN `10.10.10.0/24`, VPN `10.8.0.0/24` (TAP) y `10.9.0.0/24` (TUN), VPC de AWS `172.31.0.0/16`, redes de Docker `10.210.0.0/16` (se movieron desde `172.17–172.31` para no chocar con la ruta hacia el AD) y `wan-dhcp` `10.10.20.0/24`. Dominio interno `paas.internal`: `.internal` está reservado por ICANN para uso privado y `.local` chocaría con mDNS. **Descartados:** UTM/QEMU con x86 emulado (5–10 veces más lento) y la PC de B (no va a la defensa).
+**Contexto.** La única máquina con RAM suficiente es un Mac con Apple Silicon (ARM64). **Decisión** (ADR-0002): VirtualBox 7.2 con VMs Ubuntu 26.04 ARM64. Cada VM tiene dos NIC: **NAT** (salida a Internet, DNS en el reenviador `10.0.2.3`) y una red **host-only** `10.10.10.0/24` con IPs fijas, donde el Mac es `10.10.10.1`. Todas las redes son privadas (RFC 1918) y **no se solapan**, porque se enrutan entre sí: LAN `10.10.10.0/24`, VPN `10.8.0.0/24` (TAP) y `10.9.0.0/24` (TUN), VPC de AWS `172.31.0.0/16`, redes de Docker `10.210.0.0/16` (se movieron desde `172.17–172.31` para no chocar con la ruta hacia el AD) y `wan-dhcp` `10.10.20.0/24`. Dominio interno `paas.internal`: `.internal` está reservado por ICANN para uso privado y `.local` chocaría con mDNS. **Descartados:** UTM/QEMU con x86 emulado (5–10 veces más lento) y la PC de Alejandro (no va a la defensa).
 
 ### VPN TCP/TAP en AWS y su uso como camino del acceso público
 
@@ -90,19 +90,19 @@ Máquina anfitriona: _CPU, RAM, disco, SO._
 
 ### Servicios elegidos para Docker Compose
 
-**Contexto.** Seis servicios en Docker Compose en una VM de 3,5 GB, con imágenes que tengan variante arm64. **Decisión:** un servicio por carpeta (`docker/NN-nombre`), con versiones fijas, datos en volúmenes con nombre y puertos publicados solo en `10.10.10.30`. Los contenedores auxiliares (Roundcube, phpLDAPadmin, MariaDB, Redis, el sincronizador) no cuentan como servicio aparte. Los servicios de A dependen entre sí: BIND publica el MX del correo, Schleuder se apoya en el correo y el LDAP se sincroniza con el AD por la VPN. La seguridad se diseñó en cada uno: correo sin relay abierto ni salida a Internet, LDAP sin lectura anónima y sincronización por LDAPS verificado, DNS sin transferencias de zona. **Descartados:** filtros antispam y antivirus del correo (ClamAV solo usa ~1 GB y el correo no sale de la LAN), LSC para la sincronización (Java y configuración extensa: un script de ~150 líneas se defiende línea por línea) y FTP/SMB en Docker como servicio principal (quedan de respaldo: el profesor pidió FreeBSD).
+**Contexto.** Seis servicios en Docker Compose en una VM de 3,5 GB, con imágenes que tengan variante arm64. **Decisión:** un servicio por carpeta (`docker/NN-nombre`), con versiones fijas, datos en volúmenes con nombre y puertos publicados solo en `10.10.10.30`. Los contenedores auxiliares (Roundcube, phpLDAPadmin, MariaDB, Redis, el sincronizador) no cuentan como servicio aparte. Los servicios de Angie dependen entre sí: BIND publica el MX del correo, Schleuder se apoya en el correo y el LDAP se sincroniza con el AD por la VPN. La seguridad se diseñó en cada uno: correo sin relay abierto ni salida a Internet, LDAP sin lectura anónima y sincronización por LDAPS verificado, DNS sin transferencias de zona. **Descartados:** filtros antispam y antivirus del correo (ClamAV solo usa ~1 GB y el correo no sale de la LAN), LSC para la sincronización (Java y configuración extensa: un script de ~150 líneas se defiende línea por línea) y FTP/SMB en Docker como servicio principal (quedan de respaldo: el profesor pidió FreeBSD).
 
 ### Kubernetes con k3s
 
-**Contexto.** El mismo CMS debe publicarse también en Kubernetes, en una VM con 3 GB. **Decisión:** k3s de un nodo en `k8s01` (Traefik como Ingress incluido) con WordPress en un Deployment escalable y la base de datos en `db01` a través de un Service sin selector con su EndpointSlice, para no duplicar MySQL dentro del clúster. Detalle en *CMS en Kubernetes* (§4, Estudiante B). **Descartados:** Kubernetes completo con kubeadm (más memoria y pasos) y MySQL dentro del clúster (sería otra base distinta de la del rubro nativo).
+**Contexto.** El mismo CMS debe publicarse también en Kubernetes, en una VM con 3 GB. **Decisión:** k3s de un nodo en `k8s01` (Traefik como Ingress incluido) con WordPress en un Deployment escalable y la base de datos en `db01` a través de un Service sin selector con su EndpointSlice, para no duplicar MySQL dentro del clúster. Detalle en *CMS en Kubernetes* (§4, Alejandro Quesada). **Descartados:** Kubernetes completo con kubeadm (más memoria y pasos) y MySQL dentro del clúster (sería otra base distinta de la del rubro nativo).
 
 # Instalación de servicios
 
 <!-- Cada quien documenta lo suyo: comandos reales, archivos de configuración relevantes y la prueba que demuestra que funciona. -->
 
-## Entidad certificadora (OpenSSL) — Estudiante B
+## Entidad certificadora (OpenSSL) — Alejandro Quesada
 
-La CA vive solo en el Mac de B, en `ca/`. Todo el procedimiento está en `ca/scripts/ca.sh`, y la configuración en `ca/openssl-ca.cnf` (CA) y `ca/web01.cnf` (petición de `web01`).
+La CA vive solo en el Mac de Alejandro, en `ca/`. Todo el procedimiento está en `ca/scripts/ca.sh`, y la configuración en `ca/openssl-ca.cnf` (CA) y `ca/web01.cnf` (petición de `web01`).
 
 **Herramienta.** Se usa OpenSSL 4 de Homebrew. El `/usr/bin/openssl` de macOS es **LibreSSL 3.3.6**: no reconoce `x509 -ext` y cifra las llaves con PBKDF2 sobre SHA-1 y 2048 iteraciones. La primera CA se creó con él por accidente, se descartó y se regeneró. Desde entonces `ca.sh` rechaza LibreSSL y busca un OpenSSL real.
 
@@ -142,7 +142,7 @@ openssl verify -CAfile certs/ca.crt certs/web01.crt        # certs/web01.crt: OK
 - La raíz se agrega al almacén del sistema de `web01` (`update-ca-certificates`), al llavero del Mac (`security add-trusted-cert`) y a Firefox, que usa su propio almacén.
 - En Git solo están `certs/*.crt`. `.gitignore` y el hook `detect-private-key` impiden subir llaves.
 
-## Servidor de base de datos (MySQL en db01) — Estudiante B
+## Servidor de base de datos (MySQL en db01) — Alejandro Quesada
 
 `nativo/db01/instalar.sh` instala MySQL 8.4 desde los paquetes de Ubuntu y lo configura con `nativo/db01/mysqld.cnf`, que se instala como `/etc/mysql/mysql.conf.d/zz-paas.cnf`:
 
@@ -177,7 +177,7 @@ mac$ nc -z -G 3 10.10.10.10 3306                 # anfitrión, no autorizado
 (sin respuesta: lo descarta ufw)
 ```
 
-## Servidor web y CMS (Apache + WordPress en web01) — Estudiante B
+## Servidor web y CMS (Apache + WordPress en web01) — Alejandro Quesada
 
 `nativo/web01/instalar.sh` instala Apache 2.4, PHP 8.5 con sus extensiones y el **cliente** de MySQL (no el servidor: la base de datos vive en `db01`, como exige el enunciado). Luego:
 
@@ -210,7 +210,7 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 | `openssl s_client -tls1_1` / `-tls1_2` / `-tls1_3` | Rechaza / acepta / acepta |
 | `systemctl is-active mysql` en `web01` | `inactive`, el paquete no está instalado |
 
-## VPN con IaC (Terraform + Ansible + OpenVPN) — Estudiante A
+## VPN con IaC (Terraform + Ansible + OpenVPN) — Angie Esquivel
 
 La VPN se crea con **infraestructura como código** en dos capas: **Terraform** crea los recursos de AWS de forma declarativa (estado deseado → `plan` → `apply`, y `destroy` sin olvidar nada) y **Ansible** configura el software dentro de la EC2 de forma idempotente. Terraform genera el inventario de Ansible, así que nada se edita a mano. Todo se maneja desde el `Makefile`: `make tf-apply`, `make vpn`, `make dns-publico`, `make proxy` y `make tf-destroy`.
 
@@ -221,7 +221,7 @@ La VPN se crea con **infraestructura como código** en dos capas: **Terraform** 
 | Recurso | Qué hace y por qué |
 |---|---|
 | `data.aws_ami.ubuntu` | Ubuntu 24.04 amd64 del dueño oficial de Canonical (`099720109477`), no una imagen de terceros |
-| `aws_key_pair.admin` | Sube solo la llave **pública** SSH; la privada no sale del Mac de A |
+| `aws_key_pair.admin` | Sube solo la llave **pública** SSH; la privada no sale del Mac de Angie |
 | `data.aws_vpc` / `data.aws_subnet.vpn` | VPC por defecto y su subred de `us-east-2a`. Fijar la zona mantiene la IP privada del AD en `172.31.0.50` |
 | `aws_security_group.vpn` + reglas | Firewall *stateful*: SSH solo desde la IP de administración (`/32`); OpenVPN TCP 1194 y 1195, HTTP/HTTPS y DNS 53 (UDP/TCP) abiertos; salida libre (la EC2 es la puerta de enlace de los clientes VPN) |
 | `aws_instance.vpn` | t3.micro, disco gp3 de 8 GB **cifrado**, **IMDSv2 obligatorio** (protege los metadatos contra SSRF), `ignore_changes = [ami]` para no recrearla cuando sale una AMI nueva |
@@ -269,7 +269,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 
 ## Servicios con Docker Compose
 
-### DNS (BIND9) — Estudiante A
+### DNS (BIND9) — Angie Esquivel
 
 `docker/01-dns-bind9`: BIND 9.20 (`ubuntu/bind9:9.20-26.04`; la imagen de ISC solo tiene amd64, ADR-0002). Sirve la zona interna `paas.internal` en `10.10.10.30:53` (UDP y TCP).
 
@@ -299,7 +299,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | `dig @10.10.10.30 paas.internal AXFR` | `Transfer failed.` |
 | Reinicio del contenedor | Sigue respondiendo |
 
-### LDAP (OpenLDAP) sincronizado con Active Directory — Estudiante A
+### LDAP (OpenLDAP) sincronizado con Active Directory — Angie Esquivel
 
 `docker/02-ldap` + `terraform/ad.tf` ([ADR-0004](decisiones/0004-active-directory-ec2-sincronizacion.md)). El enunciado pide que el Linux Domain Controller se sincronice con Active Directory, y el profesor lo hizo obligatorio (C3, ADR-0003).
 
@@ -314,7 +314,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
   - lee por **LDAPS verificado** los usuarios activos y los grupos de `OU=Usuarios`;
   - aplica altas, cambios y bajas en OpenLDAP, y solo toca las entradas con la marca `ad-sync`;
   - asigna `uidNumber` = 10000 + RID del SID;
-  - **si una búsqueda falla, no toca nada.** `ldap3` no lanza excepciones por defecto: una búsqueda en una base que no existe (OU renombrada, `AD_BASE` mal escrita) devuelve `False` y 0 entradas, y el sincronizador lo habría tomado como "el AD no tiene usuarios" y borrado todo lo sincronizado. Todas las búsquedas pasan por `buscar()`, que lanza un error si el servidor no responde `success` (revisión de B, 2026-11-30);
+  - **si una búsqueda falla, no toca nada.** `ldap3` no lanza excepciones por defecto: una búsqueda en una base que no existe (OU renombrada, `AD_BASE` mal escrita) devuelve `False` y 0 entradas, y el sincronizador lo habría tomado como "el AD no tiene usuarios" y borrado todo lo sincronizado. Todas las búsquedas pasan por `buscar()`, que lanza un error si el servidor no responde `success` (revisión de Alejandro, 2026-11-30);
   - no arranca con la contraseña de ejemplo (`copiar-del-gestor`) ni sin la raíz del AD: así no hay un inicio de sesión fallido de `svc-sync` cada 120 s, y el mensaje dice qué falta.
 - **¿Por qué LDAPS?** Windows Server 2025 rechaza el *bind* simple sin firma ni TLS por el 389 (`Strong(er) authentication required`). En lugar de apagar esa protección, se instaló AD CS. La raíz se obtiene una vez con `--obtener-ca` (confianza en el primer uso) y desde entonces cada conexión verifica el certificado y el nombre `dc01.ad.paas.internal`.
 - **Las contraseñas no se copian**: el AD nunca entrega sus hashes por LDAP. Es una limitación documentada (ver ADR-0004).
@@ -336,7 +336,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | Modo continuo | Una sincronización cada `AD_SYNC_INTERVALO` segundos |
 | Memoria | OpenLDAP ~44 MB, phpLDAPadmin ~95 MB, sincronizador ~28 MB |
 
-**Pruebas en `docker01` sin el AD (2026-11-30, revisión de B; el AD y la VPN de `docker01` quedan para la prueba conjunta):**
+**Pruebas en `docker01` sin el AD (2026-11-30, revisión de Alejandro; el AD y la VPN de `docker01` quedan para la prueba conjunta):**
 
 | Prueba | Resultado |
 |---|---|
@@ -348,7 +348,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | Sincronizador con `AD_SYNC_PASSWORD=copiar-del-gestor` | Se detiene: "tiene el valor de ejemplo" |
 | Sincronizador sin `ad-ca.crt` | `falta /ad-ca/ad-ca.crt: correr una vez 'sincronizador --obtener-ca'` |
 
-**Prueba conjunta en `docker01` con el AD real (2026-12-01, A y B; capturas en el equipo):**
+**Prueba conjunta en `docker01` con el AD real (2026-12-01, Angie y Alejandro; capturas en el equipo):**
 
 | Prueba | Resultado |
 |---|---|
@@ -362,18 +362,18 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 1. **`tls-crypt unwrap error: packet authentication failed`** en el servidor VPN: `web01` y `docker01` tenían los `.ovpn` de pruebas anteriores. Cada `terraform apply` crea una EC2 nueva con una PKI nueva, así que los perfiles viejos dejan de servir. Se instalaron los del día y conectaron. **El día de la defensa hay que repetirlo.**
 2. **El log del AD terminó con un error en la etapa 3** (`Get-PfxCertificate: Command cannot find any of the specified files`). `certutil -ca.cert` no llegó a exportar la raíz (el servicio de la CA aún no respondía) y el script se cortó antes de la etapa 4. El AD y LDAPS sí funcionaban: solo faltaba la línea con la huella. La huella se leyó a mano con `Get-ChildItem Cert:\LocalMachine\Root`. El script ahora la lee de ese almacén y espera a que aparezca, sin depender de `certutil`.
 
-### Correo (docker-mailserver + Roundcube) — Estudiante A
+### Correo (docker-mailserver + Roundcube) — Angie Esquivel
 
 `docker/03-email`: docker-mailserver 16.0.1 (Postfix para SMTP y Dovecot para IMAP) y Roundcube 1.6.22 como correo web. Son dos contenedores, pero **un** servicio del enunciado (pregunta #2). Ambas imágenes tienen arm64 (ADR-0002).
 
-- **TLS con nuestra CA.** El certificado de `mail.paas.internal` (SAN: `mail`, `webmail` y `10.10.10.30`, en `ca/mail.cnf`) lo firma la CA de la §4 (`ca.sh csr mail` + `ca.sh firmar mail`, en el Mac de B). `preparar-tls.sh` comprueba la cadena y que el certificado corresponda a la llave, y lo copia a `03-email/tls/`; la llave nunca va a Git. Dovecot exige TLS: un inicio de sesión en texto plano por el 143 se rechaza.
+- **TLS con nuestra CA.** El certificado de `mail.paas.internal` (SAN: `mail`, `webmail` y `10.10.10.30`, en `ca/mail.cnf`) lo firma la CA de la §4 (`ca.sh csr mail` + `ca.sh firmar mail`, en el Mac de Alejandro). `preparar-tls.sh` comprueba la cadena y que el certificado corresponda a la llave, y lo copia a `03-email/tls/`; la llave nunca va a Git. Dovecot exige TLS: un inicio de sesión en texto plano por el 143 se rechaza.
 - **Roundcube verifica el certificado.** Se conecta a `tls://mail.paas.internal` (STARTTLS) por un alias de red de Compose, para que el nombre coincida con el SAN. PHP solo confía en las CA públicas, así que `roundcube/tls.inc.php` le agrega la raíz de nuestra CA (`cafile`). Sin ese archivo, la conexión se rechaza.
 - **Cuentas antes del primer arranque.** docker-mailserver no arranca Dovecot sin al menos una cuenta (espera 120 s y se apaga). `crear-cuentas.sh` crea `usuario1` y `usuario2` con un contenedor temporal (`compose run`) que solo escribe los hashes en `dms/config/`, y agrega el alias obligatorio `postmaster@`. Las contraseñas salen de `docker/.env`, no se imprimen y se pasan por la entrada estándar (no como argumento, que cualquier usuario de `docker01` vería con `ps`).
 - **Sin suplantación.**
   - Por 587 y 465 (autenticado): `SPOOF_PROTECTION=1`, cada usuario solo puede enviar como su propia dirección.
   - Por el 25 (sin autenticación): `SPOOF_PROTECTION` no aplica ahí. En la revisión en `docker01` (2026-11-30), un correo "de" `usuario1@paas.internal` enviado al 25 sin contraseña llegó al buzón de `usuario2`. `postfix-main.cf` ahora rechaza en el 25 cualquier remitente de `paas.internal` (y sus subdominios) con `554 5.7.1`: nuestras cuentas siempre envían autenticadas por el 587. Las reglas del 587 y el 465 no cambian, porque `master.cf` les pone las suyas (`mua_sender_restrictions`).
 - **Sin relay abierto.** `PERMIT_DOCKER=none`: ninguna red es "de confianza" para Postfix, así que todo envío a otro dominio exige usuario y contraseña. Roundcube también envía autenticado, por el 587. La primera versión usaba `connected-networks`, que agrega la red de Docker (`172.x/16`) a `mynetworks`. En la prueba local resultó un **relay abierto**: las conexiones publicadas llegaban desde la puerta de enlace de Docker y Postfix las aceptaba sin contraseña.
-- **Solo entrega dentro de `paas.internal`.** `postfix-main.cf` pone `default_transport = error:…`: un correo a cualquier dominio externo se rebota en el acto, sin conectarse a Internet. No se puede contar con que el puerto 25 de salida esté bloqueado: en la red de A no lo estaba, y durante la prueba del relay abierto un aviso de no entrega llegó al servidor real de un dominio externo (2026-11-28).
+- **Solo entrega dentro de `paas.internal`.** `postfix-main.cf` pone `default_transport = error:…`: un correo a cualquier dominio externo se rebota en el acto, sin conectarse a Internet. No se puede contar con que el puerto 25 de salida esté bloqueado: en la red de Angie no lo estaba, y durante la prueba del relay abierto un aviso de no entrega llegó al servidor real de un dominio externo (2026-11-28).
 - **Filtros apagados** (ClamAV, SpamAssassin, Rspamd, Amavis, DKIM, DMARC, SPF, Postgrey, Fail2ban). El correo no entra ni sale de Internet, y `docker01` tiene ~3,5 GB para todos los servicios: solo ClamAV usaría ~1 GB. Así, el servicio completo usa **~95 MB**.
 - **Datos en volúmenes con nombre** (`mail_data`, `mail_state`, `roundcube_data`), y las cuentas en `dms/config/` (ignorado por Git).
 - **Permisos en `docker01`.** Roundcube corre PHP como `www-data`: con los archivos en `600` no podía leer `tls.inc.php` ni `tls/ca.crt` (`Permission denied` en el log), y entonces no confiaba en el certificado de `mail`. En Docker Desktop del Mac no se nota porque no aplica los permisos igual. Ver "Permisos" en la preparación de `docker01`: ahora los archivos conservan los permisos del repo (`644`) y `mail.key` sigue en `600` (la lee docker-mailserver como root).
@@ -396,7 +396,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | PHP en el contenedor de Roundcube, sin y con la CA del examen | "certificado no confiable" / "conexión verificada" |
 | `docker compose down` + `up` | Arranca *healthy* en ~7 s; el correo y las cuentas siguen ahí |
 
-**Pruebas en `docker01` con el certificado de la CA real (2026-11-30, revisión de B, desde el Mac):**
+**Pruebas en `docker01` con el certificado de la CA real (2026-11-30, revisión de Alejandro, desde el Mac):**
 
 | Prueba | Resultado |
 |---|---|
@@ -413,7 +413,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | `preparar-tls.sh` y `ca.sh` con el LibreSSL de macOS primero en el `PATH` | Ambos eligen OpenSSL de Homebrew (`ca/scripts/openssl.sh`) y terminan sin error |
 | Memoria | `mailserver` ~118 MB, `roundcube` ~28 MB |
 
-### Preparación de docker01 (común a A y B)
+### Preparación de docker01 (común a ambos)
 
 1. **Estabilidad y Docker.**
    - `scripts/vm/ajustes-demo.sh` agrega 1 GB de swap y apaga las actualizaciones automáticas (ver §4, db01).
@@ -427,17 +427,17 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
    - las que deben coincidir con otro sistema (`AD_SYNC_PASSWORD`, igual a la del AD) vienen como `copiar-del-gestor`, y el script avisa cuáles faltan.
 
    El `.env` vive solo en la VM y en el gestor de contraseñas. `docker/desplegar.sh` copia `docker/` desde el Mac excluyéndolo.
-3. **Permisos.** `desplegar.sh` deja `~/paas` en `700` (ningún otro usuario de la VM entra) y los archivos con los permisos del repo (`644`/`755`). Los secretos ya están en `600` (`tls/mail.key`) o nunca se copian (`.env`). Antes hacía `chmod -R go-rwx` sobre todo, y los contenedores que leen sus montajes con un usuario que no es root fallaban con `Permission denied`: Roundcube (`www-data`), BIND9 (`bind`, no arrancaba) y el sincronizador de LDAP (`nobody`). Revisión de B, 2026-11-30.
+3. **Permisos.** `desplegar.sh` deja `~/paas` en `700` (ningún otro usuario de la VM entra) y los archivos con los permisos del repo (`644`/`755`). Los secretos ya están en `600` (`tls/mail.key`) o nunca se copian (`.env`). Antes hacía `chmod -R go-rwx` sobre todo, y los contenedores que leen sus montajes con un usuario que no es root fallaban con `Permission denied`: Roundcube (`www-data`), BIND9 (`bind`, no arrancaba) y el sincronizador de LDAP (`nobody`). Revisión de Alejandro, 2026-11-30.
 4. **Imágenes.** Todas con versión fija y comprobadas para arm64 en Docker Hub (ADR-0002). Los puertos se publican solo en `10.10.10.30`.
 
-### OwnCloud — Estudiante B
+### OwnCloud — Alejandro Quesada
 
 `docker/04-owncloud`: OwnCloud 10.16.8 con MariaDB 10.11.19 (base de datos) y Redis 7.4.7 (caché y bloqueo de archivos). Son tres contenedores, pero **un** servicio del enunciado (pregunta #2).
 
 - **Arranque ordenado.** MariaDB y Redis tienen *healthcheck*, y OwnCloud espera a que estén sanos (`depends_on: condition: service_healthy`). OwnCloud tiene su propio *healthcheck* (`/usr/bin/healthcheck`).
 - **Solo OwnCloud publica un puerto** (`10.10.10.30:8080`). MariaDB y Redis solo son alcanzables dentro de la red del proyecto de Compose.
 - **Dominios de confianza:** `cloud.paas.internal`, `docker01.paas.internal` y `10.10.10.30`. Con otro `Host`, OwnCloud responde 400.
-- **Memoria acotada,** porque `docker01` comparte ~3 GB con los servicios de A: buffer de InnoDB de 128 MB y Redis con 64 MB. El conjunto usa ~300 MB.
+- **Memoria acotada,** porque `docker01` comparte ~3 GB con los servicios de Angie: buffer de InnoDB de 128 MB y Redis con 64 MB. El conjunto usa ~300 MB.
 - **Datos en volúmenes con nombre** (`owncloud_files`, `owncloud_mysql`, `owncloud_redis`): sobreviven a `down`/`up`, pero no a `down -v`.
 
 **Pruebas (2026-11-27):**
@@ -452,7 +452,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | `occ config:system:get memcache.locking` | `\OC\Memcache\Redis` |
 | Navegador del Mac en `http://10.10.10.30:8080` | Inicio de sesión como `admin` y subida de un archivo: `PUT /remote.php/dav/files/admin/… 201` desde `10.10.10.1` en el log, y el archivo aparece en el volumen `owncloud_files` |
 
-### FTP (pure-ftpd) — Estudiante B
+### FTP (pure-ftpd) — Alejandro Quesada
 
 > **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-en-freebsd-con-jails-ftp-smb-y-nfs--estudiante-b)). Esta versión en Docker se conserva como respaldo, apagado (perfil `respaldo`), y su configuración se reutilizó en las jails.
 
@@ -474,7 +474,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 - La credencial queda en `/root/.config/rclone/rclone.conf` (600), ofuscada con `rclone obscure`. Ofuscar no es cifrar: la protegen los permisos. No se pasa por la línea de comandos porque se vería en `ps`.
 - `--vfs-cache-mode writes` arma cada archivo en un caché local y lo sube completo, porque FTP no permite escribir a mitad de un archivo.
 
-### SMB (Samba) — Estudiante B
+### SMB (Samba) — Alejandro Quesada
 
 > **Respaldo**, como el FTP en Docker.
 
@@ -492,7 +492,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | `probar-montajes.sh todos` en `web01` | `/mnt/ftp` (`fuse.rclone`) y `/mnt/smb` (`cifs`, `vers=3.1.1`) montados; archivo escrito y leído en ambos |
 | Contenido de los volúmenes en `docker01` | `ftpuser/prueba-web01-124300.txt` ("hola desde web01 por ftp") y `prueba-web01-124316.txt` ("hola desde web01 por smb"), ambos con dueño 1000 |
 
-## FileServer en FreeBSD con jails (FTP, SMB y NFS) — Estudiante B
+## FileServer en FreeBSD con jails (FTP, SMB y NFS) — Alejandro Quesada
 
 El profesor pidió el FileServer en **FreeBSD con jails** y con los **tres** protocolos (consultas C1 y C2, [ADR-0003 §6](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Corre en una VM nueva, `files01` (FreeBSD 15.1-RELEASE arm64, 1 GB, `10.10.10.50`), con una jail por protocolo. Detalle, problemas y preguntas de defensa en [`freebsd/README.md`](../freebsd/README.md).
 
@@ -532,7 +532,7 @@ El profesor pidió el FileServer en **FreeBSD con jails** y con los **tres** pro
 | NFS | `/mnt/nfs` (`nfs4`, `vers=4.2`, TCP); archivo escrito y leído, guardado en la jail con dueño 1000 |
 | DNS | `ftp`, `smb`, `nfs` y `files01.paas.internal` resuelven en el BIND, con PTR |
 
-## CMS en Kubernetes (k3s) — Estudiante B
+## CMS en Kubernetes (k3s) — Alejandro Quesada
 
 k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/instalar-k3s.sh`.
 
@@ -578,7 +578,7 @@ k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/ins
 | `kubectl -n cms delete pod -l app=wordpress` (las 3 réplicas a la vez) | 3/3 recreadas y `Ready` en 33 s; el título y las entradas siguen ahí (`?rest_route=/wp/v2/posts`) |
 | `sha256(WORDPRESS_AUTH_KEY)` en cada réplica | El mismo valor en las 3: las salts vienen del Secret |
 
-## Acceso público al CMS con dominio — Estudiante A
+## Acceso público al CMS con dominio — Angie Esquivel
 
 ```
 navegador ──DNS──► ns1.examenpaas.tech (BIND en la EC2) ── cms = 13.58.25.199
@@ -619,7 +619,7 @@ El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para
 | TLS con SNI `otro.com` | Saludo rechazado |
 | `https://cms.examenpaas.tech` con `web01` apagado | `502` con la página propia en 0,06 s |
 
-**Prueba real de extremo a extremo (2026-12-01, A y B):**
+**Prueba real de extremo a extremo (2026-12-01, Angie y Alejandro):**
 
 | Prueba | Resultado |
 |---|---|
@@ -633,13 +633,13 @@ El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para
 | `https://cms.examenpaas.tech/` con `web01` | `200`, sitio "PaaS website"; todos los enlaces en `https://cms.examenpaas.tech` |
 | Teléfono con datos móviles (sin Wi-Fi) | Sitio con candado, `/wp-admin` y redirección de HTTP a HTTPS (capturas en el equipo) |
 
-`dig +trace` desde la red de A no funcionó porque su router no deja consultar directamente a los servidores raíz; la cadena se comprobó por partes (registro `.tech` y luego nuestro BIND).
+`dig +trace` desde la red de Angie no funcionó porque su router no deja consultar directamente a los servidores raíz; la cadena se comprobó por partes (registro `.tech` y luego nuestro BIND).
 
 ## Extras
 
 <!-- Extras = servicios del enunciado por encima de los seis (respuesta del profesor a la pregunta #4, ADR-0003). -->
 
-### Encrypted Mail List Server (Schleuder) — Estudiante A
+### Encrypted Mail List Server (Schleuder) — Angie Esquivel
 
 `docker/08-schleuder` monta una lista de correo cifrada con OpenPGP sobre el servidor de correo (`03-email`). La lista tiene **su propio par de llaves**:
 - los miembros le escriben cifrando con la llave pública de la lista;
@@ -659,7 +659,7 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
   - El certificado y la clave de la API se generan en el primer arranque, dentro del volumen: no quedan en la imagen ni en Git.
 - **En docker-mailserver** (`03-email/postfix-main.cf`): `relay_domains` + `transport_maps` reenvían `@listas.paas.internal` al contenedor `schleuder`. El DNS interno tiene `listas IN MX 10 mail.paas.internal.`
 - **Seguridad:**
-  - La regla de B rechaza en el puerto 25 los remitentes `paas.internal` sin autenticar. Schleuder es la única excepción, y solo desde su **IP fija** (`10.210.250.25`, en la red `paas-correo` con subred fija `10.210.250.0/24`).
+  - La regla de Alejandro rechaza en el puerto 25 los remitentes `paas.internal` sin autenticar. Schleuder es la única excepción, y solo desde su **IP fija** (`10.210.250.25`, en la red `paas-correo` con subred fija `10.210.250.0/24`).
   - El Postfix de Schleuder no hace *relay* y no publica puertos.
   - No se consultan servidores de llaves en Internet: las llaves las carga el administrador.
 - **Administración** con `08-schleuder/lista.sh crear|suscribir|ver`, que usa `schleuder-cli` dentro del contenedor. La versión 0.1.0 que trae Debian no deduce la huella de una llave con subllave de cifrado, y su `keys import` falla con Schleuder 5. Por eso el script la calcula con `gpg` y la asigna explícitamente.
@@ -684,7 +684,7 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 2. Schleuder no podía entregar (`Net::ReadTimeout`): *postscreen* de docker-mailserver retrasa el saludo del 25 unos 6 s, y la librería de Ruby espera 5 s. Se subió `read_timeout` a 30 s.
 3. Un montaje de un solo archivo (`postfix-main.cf`) no ve el archivo nuevo si se reemplaza, porque cambia el inodo. Después de un `desplegar.sh` que cambie ese archivo hay que hacer `./compose.sh 03-email up -d --force-recreate mailserver`.
 
-### DHCP (dhcpd) — Estudiante B
+### DHCP (dhcpd) — Alejandro Quesada
 
 `docker/07-dhcp`: ISC dhcpd 4.4 (`networkboot/dhcpd:1.3.0`) en `docker01`. El enunciado dice que el DHCP "se publicará para la WAN" y puede estar fuera de la LAN, así que sirve en una **red interna de VirtualBox aparte**, `wan-dhcp` (`10.10.20.0/24`), y no en `lan-paas`, donde ya responde el DHCP de vmnet ([ADR-0003 §3](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Detalle y preguntas de defensa en [`docker/07-dhcp/README.md`](../docker/07-dhcp/README.md).
 
@@ -703,16 +703,16 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 # Actividades realizadas por estudiante
 
-<!-- B · Generar con `make horas-md` y pegar aquí. Una línea por actividad. -->
+<!-- Alejandro · Generar con `make horas-md` y pegar aquí. Una línea por actividad. -->
 
-## Estudiante A
+## Angie Esquivel
 
 | Fecha | Actividad | Horas |
 |---|---|---:|
 | | | |
 | **Total** | | **0** |
 
-## Estudiante B
+## Alejandro Quesada
 
 | Fecha | Actividad | Horas |
 |---|---|---:|
@@ -721,7 +721,7 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 # Autoevaluación
 
-<!-- B · Con aporte de A. Honesta: el profesor compara contra lo demostrado. -->
+<!-- Alejandro · con aporte de Angie. Honesta: el profesor compara contra lo demostrado. -->
 
 ## Estado final
 
@@ -749,7 +749,7 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 Escala: [1] Muy malo · [2] Malo · [3] Regular · [4] Bueno · [5] Muy bueno
 
-| Rubro | Estudiante A | Estudiante B |
+| Rubro | Angie Esquivel | Alejandro Quesada |
 |---|:-:|:-:|
 | Aprendizaje de servicios | | |
 | Aprendizaje de IaC | | |
@@ -757,15 +757,15 @@ Escala: [1] Muy malo · [2] Malo · [3] Regular · [4] Bueno · [5] Muy bueno
 
 # Lecciones aprendidas
 
-<!-- A+B · Dirigidas a un estudiante que lleve el curso en el futuro. -->
+<!-- Angie y Alejandro · Dirigidas a un estudiante que lleve el curso en el futuro. -->
 
 # Bibliografía
 
-<!-- A+B · Agregar fuentes conforme se usan (no al final). Formato APA o IEEE, consistente. -->
+<!-- Angie y Alejandro · Agregar fuentes conforme se usan (no al final). Formato APA o IEEE, consistente. -->
 
 # Documentación del código fuente
 
-<!-- A+B · Indicar dónde y cómo está documentado el código. -->
+<!-- Angie y Alejandro · Indicar dónde y cómo está documentado el código. -->
 
 El código está comentado en su origen:
 
