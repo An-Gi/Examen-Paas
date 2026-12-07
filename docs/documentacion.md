@@ -1,9 +1,9 @@
 ---
 title: "Examen en casa — PaaS"
-subtitle: "Red de servicios segura virtualizada"
+subtitle: "Redes - IC-7602"
 author:
-  - "Angie Esquivel (carné)"
-  - "Alejandro Quesada (carné)"
+  - "Angie Esquivel López - 2023088908"
+  - "Alejandro Quesada Calderón - 2019150208"
 date: "II-2026"
 lang: es
 toc: true
@@ -11,15 +11,9 @@ numbersections: true
 geometry: margin=2.5cm
 ---
 
-<!--
-  Plantilla con las 9 secciones exactas que pide el enunciado. NO cambiar el orden ni los títulos.
-  PDF: `make pdf`  → docs/build/documentacion.pdf
-  Responsables: §1, §7 y §8 Angie y Alejandro · §2, §3 Angie · §4 cada quien lo suyo · §5, §6 Alejandro · §9 Angie y Alejandro
--->
 
 # Introducción
 
-<!-- Angie y Alejandro · Redactada en el kick-off (Fase 0), con palabras propias. ¿Qué problema se resuelve y por qué? -->
 
 Las organizaciones rara vez dependen de un solo servicio: necesitan resolver nombres, guardar datos, publicar un sitio web, compartir archivos, comunicarse por correo y dar acceso remoto seguro a sus usuarios. Cada uno de esos servicios habla un protocolo distinto de la capa de aplicación (DNS, HTTP/HTTPS, SMTP/IMAP, FTP, SMB, LDAP, MySQL, OpenVPN), y el trabajo de un administrador de redes consiste tanto en ponerlos a funcionar como en lograr que convivan en una misma red sin estorbarse y sin exponer más de lo necesario.
 
@@ -38,7 +32,6 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 
 # Ambiente de desarrollo
 
-<!-- Angie · Herramientas con su versión exacta (`make verificar` ayuda a obtenerlas). -->
 
 | Herramienta | Versión | Uso |
 |---|---|---|
@@ -70,7 +63,7 @@ Máquina anfitriona: _CPU, RAM, disco, SO._
 
 ## Diagrama de red
 
-![Diagrama de red](img/red.png)
+![Diagrama de red](img/red.png){height=20cm}
 
 ## Decisiones principales
 
@@ -454,7 +447,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 
 ### FTP (pure-ftpd) — Alejandro Quesada
 
-> **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-en-freebsd-con-jails-ftp-smb-y-nfs--estudiante-b)). Esta versión en Docker se conserva como respaldo, apagado (perfil `respaldo`), y su configuración se reutilizó en las jails.
+> **Respaldo.** Según la consulta C1 del profesor, el FileServer va en FreeBSD con jails ([FileServer en FreeBSD](#fileserver-freebsd)). Esta versión en Docker se conserva como respaldo, apagado (perfil `respaldo`), y su configuración se reutilizó en las jails.
 
 `docker/90-respaldo-ftp` (antes `05-ftp`): pure-ftpd 1.0.54 (`crazymax/pure-ftpd`; `stilliard/pure-ftpd` no tiene arm64).
 
@@ -492,7 +485,7 @@ Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso públi
 | `probar-montajes.sh todos` en `web01` | `/mnt/ftp` (`fuse.rclone`) y `/mnt/smb` (`cifs`, `vers=3.1.1`) montados; archivo escrito y leído en ambos |
 | Contenido de los volúmenes en `docker01` | `ftpuser/prueba-web01-124300.txt` ("hola desde web01 por ftp") y `prueba-web01-124316.txt` ("hola desde web01 por smb"), ambos con dueño 1000 |
 
-## FileServer en FreeBSD con jails (FTP, SMB y NFS) — Alejandro Quesada
+## FileServer en FreeBSD con jails (FTP, SMB y NFS) — Alejandro Quesada {#fileserver-freebsd}
 
 El profesor pidió el FileServer en **FreeBSD con jails** y con los **tres** protocolos (consultas C1 y C2, [ADR-0003 §6](decisiones/0003-alcance-servicios-respuestas-profesor.md)). Corre en una VM nueva, `files01` (FreeBSD 15.1-RELEASE arm64, 1 GB, `10.10.10.50`), con una jail por protocolo. Detalle, problemas y preguntas de defensa en [`freebsd/README.md`](../freebsd/README.md).
 
@@ -731,7 +724,6 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 ## Reporte de commits
 
-<!-- Se regenera con `make commits` (inserta el reporte entre estas marcas). Correrlo antes de `make pdf`. -->
 <!-- commits:inicio -->
 
 Generado el 2026-12-06 desde `origin/main` (6722a13). Las identidades de cada integrante (terminal y GitHub web) se unen con `.mailmap`; las líneas no cuentan los commits de merge.
