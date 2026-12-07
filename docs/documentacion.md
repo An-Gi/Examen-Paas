@@ -28,7 +28,8 @@ Este examen plantea montar esa infraestructura completa, una pequeña *plataform
 El enunciado lista muchos servicios posibles, pero la evaluación premia seis resultados concretos. Por eso decidimos implementar exactamente lo que se califica y hacerlo de forma demostrable:
 
 - **WordPress sin contenedores**, con la base de datos MySQL en un servidor distinto del servidor web, servido por HTTP y por HTTPS.
-- **Seis servicios con Docker Compose**: DNS (BIND9), directorio LDAP, correo electrónico, OwnCloud, FTP y SMB.
+- **Seis servicios con Docker Compose**: DNS (BIND9), directorio LDAP sincronizado con Active Directory, correo electrónico, OwnCloud, DHCP y una lista de correo cifrada (Schleuder).
+- **Un FileServer en FreeBSD con jails** (FTP, SMB y NFS) y un **Windows Domain Controller** (Active Directory en AWS), como pidió el profesor en las consultas.
 - **El mismo CMS desplegado en Kubernetes** (k3s), para comparar ambos modelos de publicación.
 - **Una VPN OpenVPN (TCP, interfaz TAP) en Amazon Web Services**, creada y configurada como infraestructura como código con Terraform y Ansible.
 - **Acceso público al CMS** con el dominio **`examenpaas.tech`**: el tráfico llega a la instancia en AWS y viaja por el túnel VPN hasta el servidor web de la LAN.
@@ -44,16 +45,22 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 | VirtualBox | | Hipervisor de la LAN virtual |
 | Ubuntu Server | 26.04 LTS (ARM64) | SO de las VMs de la LAN |
 | Ubuntu Server | 24.04 LTS (amd64) | SO de la EC2 (AMI de Canonical) |
-| Terraform | | Aprovisionamiento en AWS |
-| Ansible | | Configuración de OpenVPN y Nginx |
+| Terraform | 1.17.2 (proveedores `hashicorp/aws` 6.74.0 y `hashicorp/local` 2.9.1) | Aprovisionamiento en AWS |
+| Ansible | core 2.22.0 | Configuración de OpenVPN, BIND público y Nginx |
+| AWS CLI | 2.42.4 | Perfil `examen-paas` y verificación de que no queden recursos |
+| OpenVPN | 2.6.19 en la EC2 · 2.7.2 en el Mac (cliente) | VPN TCP/TAP y TCP/TUN |
+| BIND (EC2) | 9.18.39 (Ubuntu 24.04) | DNS autoritativo de `examenpaas.tech` |
+| Nginx / certbot | 1.24.0 / 2.9.0 (Ubuntu 24.04) | Reverse proxy y certificado de Let's Encrypt |
+| Windows Server | 2025 Full Base, inglés (AMI oficial de Amazon) | Active Directory (AD DS + AD CS) en EC2 |
 | Docker / Compose | | 6 servicios en contenedores |
 | k3s | | Kubernetes de un nodo |
 | OpenSSL | 4.0.3 (Homebrew, en el Mac de B) | Entidad certificadora |
 | MySQL Server | 8.4.13 (paquete de Ubuntu) | Base de datos en `db01` |
 | Apache / PHP | 2.4.66 / 8.5.4 | Servidor web en `web01` |
 | WordPress | 7.1.5 | CMS |
-| Git / GitHub | | Control de versiones |
-| pandoc | | Generación de este PDF |
+| Imágenes de los servicios de A | `ubuntu/bind9:9.20-26.04`, `osixia/openldap:1.5.0`, `mailserver/docker-mailserver:16.0.1`, `roundcube/roundcubemail:1.6.22-apache`, Schleuder 5.0.1 (Debian trixie) | Servicios en Docker |
+| Git / GitHub | 2.54.0 | Control de versiones (PR con revisión cruzada) |
+| pandoc | 3.11 (con XeLaTeX) | Generación de este PDF |
 
 Máquina anfitriona: _CPU, RAM, disco, SO._
 
@@ -71,13 +78,23 @@ Máquina anfitriona: _CPU, RAM, disco, SO._
 
 ### Alcance según la rúbrica
 
+**Contexto.** El enunciado lista más servicios de los que la rúbrica califica, y el tiempo era de una semana con dos personas. **Decisión** (ADR-0001 y ADR-0003): implementar lo que puntúa y hacerlo demostrable, y montar **ocho servicios del enunciado**: seis en Docker Compose (DNS, LDAP, Email, OwnCloud, DHCP y Schleuder), el FileServer en FreeBSD con jails y el Active Directory. Así, cuente como cuente el profesor el FileServer y el AD, el rubro de 30 % y los dos extras quedan cubiertos. **Descartados:** servicios fuera del enunciado como extras (Prometheus, Grafana, Uptime Kuma: el profesor indicó que un extra debe ser un servicio del enunciado) y servicios poco fiables en la demo (Thin Client con PXE sobre VMs ARM).
+
 ### Plataforma de virtualización y direccionamiento
+
+**Contexto.** La única máquina con RAM suficiente es un Mac con Apple Silicon (ARM64). **Decisión** (ADR-0002): VirtualBox 7.2 con VMs Ubuntu 26.04 ARM64. Cada VM tiene dos NIC: **NAT** (salida a Internet, DNS en el reenviador `10.0.2.3`) y una red **host-only** `10.10.10.0/24` con IPs fijas, donde el Mac es `10.10.10.1`. Todas las redes son privadas (RFC 1918) y **no se solapan**, porque se enrutan entre sí: LAN `10.10.10.0/24`, VPN `10.8.0.0/24` (TAP) y `10.9.0.0/24` (TUN), VPC de AWS `172.31.0.0/16`, redes de Docker `10.210.0.0/16` (se movieron desde `172.17–172.31` para no chocar con la ruta hacia el AD) y `wan-dhcp` `10.10.20.0/24`. Dominio interno `paas.internal`: `.internal` está reservado por ICANN para uso privado y `.local` chocaría con mDNS. **Descartados:** UTM/QEMU con x86 emulado (5–10 veces más lento) y la PC de B (no va a la defensa).
 
 ### VPN TCP/TAP en AWS y su uso como camino del acceso público
 
+**Contexto.** El enunciado pide una VPN **TCP** y **TAP** en la nube, creada con IaC, y acceso público al CMS con un dominio, pero el CMS vive en una LAN sin IP pública. **Decisión:** una sola EC2 en AWS cumple tres roles: servidor OpenVPN, DNS autoritativo de `examenpaas.tech` y reverse proxy. `web01` se conecta como **cliente** VPN con IP fija (`10.8.0.20`); Nginx en la EC2 termina TLS y reenvía por el túnel. Así la VPN y el acceso público se demuestran juntos. El dominio se delega a nuestro BIND (registros *glue* `ns1`/`ns2`) para cumplir "DNS con BIND para el dominio seleccionado"; la IP elástica vive en un estado de Terraform aparte para que la delegación no cambie entre pruebas. El Active Directory va en una segunda EC2 sin IP pública, porque no existe Windows Server para ARM64 (ADR-0004). **Descartados:** UDP (más eficiente, pero el enunciado pide TCP), TUN para todos (el enunciado pide TAP; solo el teléfono usa TUN, aceptado por el profesor), Cloudflare Tunnel (no demuestra la VPN) y un registro A en el DNS de name.com (no sería BIND).
+
 ### Servicios elegidos para Docker Compose
 
+**Contexto.** Seis servicios en Docker Compose en una VM de 3,5 GB, con imágenes que tengan variante arm64. **Decisión:** un servicio por carpeta (`docker/NN-nombre`), con versiones fijas, datos en volúmenes con nombre y puertos publicados solo en `10.10.10.30`. Los contenedores auxiliares (Roundcube, phpLDAPadmin, MariaDB, Redis, el sincronizador) no cuentan como servicio aparte. Los servicios de A dependen entre sí: BIND publica el MX del correo, Schleuder se apoya en el correo y el LDAP se sincroniza con el AD por la VPN. La seguridad se diseñó en cada uno: correo sin relay abierto ni salida a Internet, LDAP sin lectura anónima y sincronización por LDAPS verificado, DNS sin transferencias de zona. **Descartados:** filtros antispam y antivirus del correo (ClamAV solo usa ~1 GB y el correo no sale de la LAN), LSC para la sincronización (Java y configuración extensa: un script de ~150 líneas se defiende línea por línea) y FTP/SMB en Docker como servicio principal (quedan de respaldo: el profesor pidió FreeBSD).
+
 ### Kubernetes con k3s
+
+**Contexto.** El mismo CMS debe publicarse también en Kubernetes, en una VM con 3 GB. **Decisión:** k3s de un nodo en `k8s01` (Traefik como Ingress incluido) con WordPress en un Deployment escalable y la base de datos en `db01` a través de un Service sin selector con su EndpointSlice, para no duplicar MySQL dentro del clúster. Detalle en *CMS en Kubernetes* (§4, Estudiante B). **Descartados:** Kubernetes completo con kubeadm (más memoria y pasos) y MySQL dentro del clúster (sería otra base distinta de la del rubro nativo).
 
 # Instalación de servicios
 
@@ -195,11 +212,60 @@ La instalación de WordPress (título del sitio y administrador) se terminó en 
 
 ## VPN con IaC (Terraform + Ansible + OpenVPN) — Estudiante A
 
+La VPN se crea con **infraestructura como código** en dos capas: **Terraform** crea los recursos de AWS de forma declarativa (estado deseado → `plan` → `apply`, y `destroy` sin olvidar nada) y **Ansible** configura el software dentro de la EC2 de forma idempotente. Terraform genera el inventario de Ansible, así que nada se edita a mano. Todo se maneja desde el `Makefile`: `make tf-apply`, `make vpn`, `make dns-publico`, `make proxy` y `make tf-destroy`.
+
 ### Terraform
+
+`terraform/` (estado local, porque un solo operador lo aplica). Región **us-east-2**: la cuenta es un proyecto de "Sign up for AWS" dentro de una organización con una SCP que solo permite EC2 en esa región; las demás dan *explicit deny* aunque el usuario IAM tenga permisos.
+
+| Recurso | Qué hace y por qué |
+|---|---|
+| `data.aws_ami.ubuntu` | Ubuntu 24.04 amd64 del dueño oficial de Canonical (`099720109477`), no una imagen de terceros |
+| `aws_key_pair.admin` | Sube solo la llave **pública** SSH; la privada no sale del Mac de A |
+| `data.aws_vpc` / `data.aws_subnet.vpn` | VPC por defecto y su subred de `us-east-2a`. Fijar la zona mantiene la IP privada del AD en `172.31.0.50` |
+| `aws_security_group.vpn` + reglas | Firewall *stateful*: SSH solo desde la IP de administración (`/32`); OpenVPN TCP 1194 y 1195, HTTP/HTTPS y DNS 53 (UDP/TCP) abiertos; salida libre (la EC2 es la puerta de enlace de los clientes VPN) |
+| `aws_instance.vpn` | t3.micro, disco gp3 de 8 GB **cifrado**, **IMDSv2 obligatorio** (protege los metadatos contra SSRF), `ignore_changes = [ami]` para no recrearla cuando sale una AMI nueva |
+| `data.aws_eip.publica` + `aws_eip_association.vpn` | Asocia la IP fija `13.58.25.199`, que vive en `terraform/ip-publica/` con su propio estado y sobrevive a los `destroy` |
+| `local_file.inventario_ansible` | Escribe `ansible/inventories/aws.ini` con la IP actual |
+| `ad.tf` (con `crear_ad = true`) | Windows Server 2025 t3.medium sin IP pública; su SG solo acepta tráfico del SG de la VPN (ver *LDAP sincronizado con Active Directory*) |
+
+Las contraseñas del AD son variables `sensitive` en `terraform.tfvars` (ignorado por Git). Usuario IAM con solo `AmazonEC2FullAccess`, MFA en la cuenta raíz y presupuesto con alertas.
 
 ### Ansible
 
-### Clientes (laptop, teléfono, web01)
+Rol `openvpn` (`ansible/roles/openvpn`, `make vpn`):
+
+1. **PKI con easy-rsa:** CA propia de la VPN, certificado del servidor y uno por cliente.
+2. **`tls-crypt`:** una llave compartida que cifra y autentica todo el canal de control desde el primer paquete. Sin ella el servidor no responde: se oculta el servicio y se frenan escaneos y ataques de denegación de servicio sobre el saludo TLS. Encima, la autenticación es por certificado (`remote-cert-tls server` en los clientes).
+3. **Criptografía:** ECDHE (`dh none`), TLS 1.2 o superior y datos con AES-256-GCM, AES-128-GCM o ChaCha20-Poly1305.
+4. **Dos instancias** (`openvpn-server@server` y `@movil`): **TCP/TAP 1194** (`10.8.0.0/24`) para la laptop, `web01` y `docker01`, y **TCP/TUN 1195** (`10.9.0.0/24`) para el teléfono. Dos procesos no pueden escuchar en el mismo puerto TCP.
+5. **IPs fijas por cliente** con `client-config-dir`: `web01` → `10.8.0.20` (destino del proxy) y `docker01` → `10.8.0.30`. **Sin `client-to-client`:** los clientes no se ven entre sí.
+6. **Enrutamiento:** `push "redirect-gateway def1"` (rutas `0.0.0.0/1` y `128.0.0.0/1` por el túnel, que ganan a la ruta por defecto sin borrarla), `net.ipv4.ip_forward = 1` persistente y **MASQUERADE** de las dos redes VPN hacia la interfaz pública, guardado con `iptables-persistent`. Sin MASQUERADE, Internet respondería a `10.8.0.x`, que no es enrutable.
+7. Genera los `.ovpn` con CA, certificado, llave y `tls-crypt` embebidos y los trae a `ansible/clientes-ovpn/` (ignorado por Git: contienen llaves privadas). Al final verifica que cada instancia escuche en su puerto.
+
+Los roles `bind_publico` y `nginx_proxy` (Fase 5) se describen en *Acceso público al CMS con dominio*.
+
+### Clientes (laptop, teléfono, web01, docker01)
+
+| Cliente | Instancia | IP | Rutas | Uso |
+|---|---|---|---|---|
+| `laptop` | TAP 1194 | dinámica `10.8.0.x` | `redirect-gateway`: todo su tráfico sale por AWS | Demostrar TAP y salida por la nube. macOS no tiene TAP nativo: se usa desde Linux |
+| `telefono` | TUN 1195 | dinámica `10.9.0.x` | `redirect-gateway` | Android e iOS no soportan TAP sin root; el profesor aceptó TUN para el teléfono (TAP con root valía +7,5 %, descartado) |
+| `web01` | TAP 1194 | fija `10.8.0.20` | `pull-filter ignore "redirect-gateway"`: solo el túnel | Destino del reverse proxy (servicio `openvpn-client@web01`) |
+| `docker01` | TAP 1194 | fija `10.8.0.30` | Solo `172.31.0.0/16` por el túnel (*split tunneling*) | Llegar al AD por LDAPS; sus servicios siguen saliendo por la LAN |
+
+**Cada `terraform apply` crea una EC2 y una PKI nuevas:** los `.ovpn` anteriores dejan de servir y hay que reinstalarlos en `web01` y `docker01` (`/etc/openvpn/client/<vm>.conf`). Con un perfil viejo, el servidor registra `tls-crypt unwrap error: packet authentication failed`.
+
+**Pruebas:**
+
+| Fecha | Prueba | Resultado |
+|---|---|---|
+| 2026-11-26 | `terraform apply` + `make vpn` (dos corridas) | Sin errores; las dos instancias escuchan en 1194 y 1195 |
+| 2026-11-26 | Laptop (TAP), `web01` y teléfono (TUN) | Conectan; el teléfono muestra la IP pública de la EC2 como su IP |
+| 2026-12-01 | `web01` y `docker01` con IP fija | `10.8.0.20` y `10.8.0.30`; desde la EC2, `ping` a `web01` 3/3 (~92 ms); `docker01` llega a `172.31.0.50` (AD) |
+| 2026-12-01 | `.ovpn` de una prueba anterior | Rechazado: `tls-crypt unwrap error`. Con los perfiles del día, conectan |
+| 2026-12-06 | Teléfono con `telefono.ovpn` | `VERIFY OK: CN=telefono`, IP `10.9.0.2` en la instancia `movil`, `PUSH_REPLY` con `redirect-gateway def1`; 1170 paquetes (212 KB) por el MASQUERADE de `10.9.0.0/24` |
+| Cada sesión | `terraform destroy` | AWS CLI: 0 instancias, discos, snapshots, SG y llaves; solo queda la IP fija |
 
 ## Servicios con Docker Compose
 
@@ -491,7 +557,7 @@ k3s **v1.37.2+k3s1** de un nodo en `k8s01` (10.10.10.40), instalado con `k8s/ins
   - El enunciado dice que la base del CMS no puede estar en el mismo servidor. Con un clúster de un nodo, un MySQL en StatefulSet estaría en `k8s01`, igual que WordPress.
   - Al salir del clúster, flannel hace SNAT a la IP del nodo. Por eso `db01` ve `10.10.10.40`, y el usuario `wp_k8s@10.10.10.40` y la regla de `ufw` alcanzan para autorizar a todos los pods (y a nadie más).
 - **Salts en el Secret.** La imagen oficial genera salts aleatorias por contenedor si no se le dan. Con varias réplicas, una cookie de sesión firmada en un pod no sería válida en otro, y el usuario "perdería la sesión" al azar.
-- **readiness ≠ liveness.**
+- **readiness no es lo mismo que liveness.**
   - La de preparación pide `/` (PHP + base): si `db01` cae, el pod deja de recibir tráfico.
   - La de vida solo abre el puerto 80: reiniciar el pod no arreglaría la base, y reiniciarlo en bucle empeoraría todo.
 - **Una réplica al instalar.** Con el PVC vacío, la imagen copia WordPress en `/var/www/html` al arrancar, y dos pods a la vez competirían por escribir los mismos archivos. Después de la primera instalación se escala sin problema.
@@ -542,7 +608,7 @@ El CMS vive en `web01`, dentro de la LAN del Mac y sin ninguna IP pública. Para
   - En TLS, un nombre ajeno se rechaza en el saludo (`ssl_reject_handshake`).
   - Se oculta la versión de Nginx y solo se aceptan TLS 1.2 y 1.3.
   - **Sin HSTS:** si el certificado fallara el día de la defensa, el navegador no dejaría entrar ni por HTTP.
-- **Si `web01` no está conectado**, Nginx responde en ≤ 5 s con una página 502 propia ("el proxy funciona, pero no llega a `web01` por el túnel"), en lugar de dejar la conexión colgada. En la demo, esto separa los dos puntos de falla: AWS o túnel.
+- **Si `web01` no está conectado**, Nginx responde en 5 s o menos con una página 502 propia ("el proxy funciona, pero no llega a `web01` por el túnel"), en lugar de dejar la conexión colgada. En la demo, esto separa los dos puntos de falla: AWS o túnel.
 
 **Pruebas locales (2026-11-30, `nginx:1.24`, la versión de Ubuntu 24.04):** las dos variantes de la configuración (sin certificado y con certificado) pasan `nginx -t`.
 

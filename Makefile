@@ -33,11 +33,11 @@ secretos: ## Escanea todo el repo en busca de secretos (gitleaks vía pre-commit
 
 # --- Documentación ------------------------------------------------------------
 diagrama: ## Exporta docs/diagramas/red.mmd -> docs/img/red.png
-	npx -y @mermaid-js/mermaid-cli -i docs/diagramas/red.mmd -o docs/img/red.png -w 1600 -b white
+	npx -y @mermaid-js/mermaid-cli -i docs/diagramas/red.mmd -o docs/img/red.png --size 2200 -b white
 
 pdf: ## Genera docs/build/documentacion.pdf con pandoc
 	@mkdir -p $(BUILD)
-	cd docs && pandoc documentacion.md -o build/documentacion.pdf --pdf-engine=xelatex --resource-path=.
+	cd docs && pandoc documentacion.md -o build/documentacion.pdf --pdf-engine=xelatex --resource-path=. -V monofont=Menlo
 	@echo "$(BUILD)/documentacion.pdf"
 
 # --- Calidad --------------------------------------------------------------------
