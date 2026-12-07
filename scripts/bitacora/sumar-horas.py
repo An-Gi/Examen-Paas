@@ -66,27 +66,44 @@ def main() -> int:
         print(f"No hay bitácoras en {args.carpeta}", file=sys.stderr)
         return 1
 
-    todos_errores, total_general = [], 0.0
+    todos_errores, total_general, resumen = [], 0.0, []
     for archivo in archivos:
         titulo, filas, errores = leer_bitacora(archivo)
         todos_errores += errores
         total = sum(f[2] for f in filas)
         total_general += total
 
+        por_fase = defaultdict(float)
+        for *_, horas, fase in filas:
+            por_fase[fase] += horas
+        # "Bitácora — Estudiante A (Angie Esquivel · @An-Gi)" -> "Angie Esquivel (@An-Gi)"
+        nombre = re.sub(r"^Bitácora — (?:Estudiante [AB] \((.*) · (@\S+)\)|(.*))$",
+                        lambda m: f"{m.group(1)} ({m.group(2)})" if m.group(1) else m.group(3), titulo)
+        resumen.append((nombre.split(" (")[0], por_fase, total))
+
         if args.markdown:
-            print(f"## {titulo.replace('Bitácora — ', '')}\n")
-            print("| Fecha | Actividad | Horas |\n|---|---|---:|")
-            for fecha, actividad, horas, _ in filas:
-                print(f"| {fecha} | {actividad} | {fmt(horas)} |")
-            print(f"| **Total** | | **{fmt(total)}** |\n")
+            print(f"## {nombre}\n")
+            print("| Fecha | Actividad | Horas | Fase |\n|----------|--------------------------------------------------|-----:|----:|")
+            for fecha, actividad, horas, fase in filas:
+                print(f"| {fecha} | {actividad} | {fmt(horas)} | {fase} |")
+            print(f"| **Total** | | **{fmt(total)}** | |\n")
         else:
-            por_fase = defaultdict(float)
-            for *_, horas, fase in filas:
-                por_fase[fase] += horas
             detalle = "  ".join(f"{k}={fmt(v)}" for k, v in sorted(por_fase.items())) or "sin registros"
             print(f"{titulo}\n  filas={len(filas)}  total={fmt(total)} h\n  {detalle}")
 
-    if not args.markdown:
+    if args.markdown:
+        fases = sorted({f for _, por_fase, _ in resumen for f in por_fase})
+        print("## Resumen por fase\n")
+        print("| Integrante | " + " | ".join(fases) + " | Total |")
+        print("|---|" + "---:|" * (len(fases) + 1))
+        for nombre, por_fase, total in resumen:
+            celdas = " | ".join(fmt(por_fase[f]) if por_fase.get(f) else "—" for f in fases)
+            print(f"| {nombre} | {celdas} | **{fmt(total)}** |")
+        print(f"| **Grupo** | " + " | ".join(fmt(sum(p.get(f, 0) for _, p, _ in resumen)) for f in fases)
+              + f" | **{fmt(total_general)}** |\n")
+        print("Fases: F0 preparación · F1 nativo y CA · F2 VPN con IaC · F3 servicios en Docker, AD y FileServer · "
+              "F4 Kubernetes · F5 acceso público · F6 extras · F7 documentación y defensa.")
+    else:
         print(f"\nTotal del grupo: {fmt(total_general)} h")
     for e in todos_errores:
         print(f"ERROR {e}", file=sys.stderr)

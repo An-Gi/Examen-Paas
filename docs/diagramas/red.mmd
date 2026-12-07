@@ -1,19 +1,24 @@
 %% Diagrama de red del examen. Exportar: make diagrama  ->  docs/img/red.png
-flowchart LR
+%%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 30, "rankSpacing": 55}}}%%
+flowchart TB
   subgraph INTERNET["Internet"]
+    direction LR
     U["Usuario público"]
-    DNSP["DNS público<br/>cms.examenpaas.tech → IP elástica"]
-    PH["Teléfono · cliente VPN"]
+    DNSP["DNS público: raíz → .tech<br/>delega examenpaas.tech a ns1/ns2<br/>(glue 13.58.25.199)"]
+    PH["Teléfono · cliente VPN TUN<br/>10.9.0.x · TCP 1195"]
   end
-  subgraph AWS["AWS · us-east-2"]
-    EC2["EC2 t3.micro + IP elástica<br/>OpenVPN TCP/1194 TAP · 10.8.0.1<br/>Nginx reverse proxy"]
+  subgraph AWS["AWS · us-east-2 · VPC 172.31.0.0/16 (Terraform)"]
+    direction LR
+    EC2["EC2 t3.micro · IP fija 13.58.25.199<br/>OpenVPN TCP 1194 TAP (10.8.0.1) · TCP 1195 TUN (10.9.0.1)<br/>BIND autoritativo examenpaas.tech · Nginx + Let's Encrypt<br/>ip_forward + MASQUERADE (Ansible)"]
+    AD["Windows Server 2025 · dc01.ad.paas.internal<br/>172.31.0.50 · sin IP pública<br/>AD DS + AD CS (LDAPS 636)"]
   end
   subgraph HOST["Anfitriona · Mac M2 Pro · VirtualBox 7.2 (VMs ARM64)"]
-    LAP["Anfitrión 10.10.10.1<br/>navegador de la demo · cliente VPN"]
+    LAP["Anfitrión 10.10.10.1<br/>navegador de la demo"]
     subgraph LAN["LAN host-only 10.10.10.0/24 · paas.internal"]
+    direction LR
       DB["db01 · 10.10.10.10<br/>MySQL 8"]
-      WEB["web01 · 10.10.10.20<br/>Apache + PHP + WordPress<br/>HTTP :80 · HTTPS :443 (CA propia)<br/>VPN 10.8.0.20"]
-      DOCK["docker01 · 10.10.10.30<br/>BIND9 · OpenLDAP · Email<br/>OwnCloud"]
+      WEB["web01 · 10.10.10.20<br/>Apache + PHP + WordPress<br/>HTTP :80 · HTTPS :443 (CA propia)<br/>cliente VPN 10.8.0.20"]
+      DOCK["docker01 · 10.10.10.30<br/>BIND9 · OpenLDAP + sincronizador · Email<br/>OwnCloud · DHCP · Schleuder<br/>cliente VPN 10.8.0.30 (solo 172.31.0.0/16)"]
       K8S["k8s01 · 10.10.10.40<br/>k3s · Traefik<br/>WordPress (BD en db01)"]
       FILES["files01 · 10.10.10.50 · FreeBSD<br/>jails: ftp .51 · smb .52 · nfs .53"]
     end
@@ -21,11 +26,13 @@ flowchart LR
       CLI["cliente-dhcp<br/>IP por DHCP (.100–.150)"]
     end
   end
-  U -- "1 · resuelve" --> DNSP
-  U -- "2 · HTTP/HTTPS" --> EC2
-  EC2 -- "3 · túnel VPN 10.8.0.0/24" --> WEB
+  U -- "1 · resuelve cms" --> DNSP
+  DNSP -. "delegación" .-> EC2
+  U -- "2 · HTTPS" --> EC2
+  EC2 -- "3 · túnel TAP 10.8.0.0/24" --> WEB
   PH -- "VPN TCP" --> EC2
-  LAP -- "VPN TCP" --> EC2
+  EC2 -- "solo desde el SG de la VPN" --> AD
+  DOCK -- "túnel TAP · LDAPS 636" --> EC2
   WEB -- "MySQL 3306" --> DB
   LAP --> WEB
   LAP --> DOCK

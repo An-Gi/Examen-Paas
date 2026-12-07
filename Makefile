@@ -19,11 +19,19 @@ verificar: ## Herramientas del equipo (ROL=a | ROL=b | ROL=todos)
 horas: ## Suma y valida las bitácoras
 	@python3 scripts/bitacora/sumar-horas.py docs/bitacoras
 
-horas-md: ## Tablas de horas para la §5 -> docs/build/horas.md
-	@mkdir -p $(BUILD) && python3 scripts/bitacora/sumar-horas.py docs/bitacoras --markdown > $(BUILD)/horas.md && echo "$(BUILD)/horas.md"
+horas-md: ## Tablas de horas para la §5 -> docs/build/horas.md y dentro de docs/documentacion.md
+	@mkdir -p $(BUILD) && python3 scripts/bitacora/sumar-horas.py docs/bitacoras --markdown > $(BUILD)/horas.md
+	@awk -v f=$(BUILD)/horas.md 'BEGIN { while ((getline l < f) > 0) r = r l "\n" } \
+	  /<!-- horas:inicio -->/ { print; printf "\n%s\n", r; salto = 1; next } \
+	  /<!-- horas:fin -->/ { salto = 0 } !salto' docs/documentacion.md > $(BUILD)/doc.tmp \
+	  && mv $(BUILD)/doc.tmp docs/documentacion.md && echo "$(BUILD)/horas.md y §5 de docs/documentacion.md"
 
-commits: ## Reporte de commits para la §6 -> docs/build/commits.md
-	@mkdir -p $(BUILD) && bash scripts/git/reporte-commits.sh > $(BUILD)/commits.md && echo "$(BUILD)/commits.md"
+commits: ## Reporte de commits para la §6 -> docs/build/commits.md y dentro de docs/documentacion.md
+	@mkdir -p $(BUILD) && bash scripts/git/reporte-commits.sh > $(BUILD)/commits.md
+	@awk -v f=$(BUILD)/commits.md 'BEGIN { while ((getline l < f) > 0) r = r l "\n" } \
+	  /<!-- commits:inicio -->/ { print; printf "\n%s\n", r; salto = 1; next } \
+	  /<!-- commits:fin -->/ { salto = 0 } !salto' docs/documentacion.md > $(BUILD)/doc.tmp \
+	  && mv $(BUILD)/doc.tmp docs/documentacion.md && echo "$(BUILD)/commits.md y §6 de docs/documentacion.md"
 
 todos: ## Lista los TODO pendientes por estudiante
 	@grep -rnE 'TODO\((A|B|A\+B)\)' --exclude-dir=.git --exclude=Makefile --exclude=CONTRIBUTING.md . | sort || echo "Sin TODOs pendientes"
@@ -33,11 +41,11 @@ secretos: ## Escanea todo el repo en busca de secretos (gitleaks vía pre-commit
 
 # --- Documentación ------------------------------------------------------------
 diagrama: ## Exporta docs/diagramas/red.mmd -> docs/img/red.png
-	npx -y @mermaid-js/mermaid-cli -i docs/diagramas/red.mmd -o docs/img/red.png -w 1600 -b white
+	npx -y @mermaid-js/mermaid-cli -i docs/diagramas/red.mmd -o docs/img/red.png --size 2200 -b white
 
 pdf: ## Genera docs/build/documentacion.pdf con pandoc
 	@mkdir -p $(BUILD)
-	cd docs && pandoc documentacion.md -o build/documentacion.pdf --pdf-engine=xelatex --resource-path=.
+	cd docs && pandoc documentacion.md -o build/documentacion.pdf --pdf-engine=xelatex --resource-path=. -V monofont=Menlo
 	@echo "$(BUILD)/documentacion.pdf"
 
 # --- Calidad --------------------------------------------------------------------
