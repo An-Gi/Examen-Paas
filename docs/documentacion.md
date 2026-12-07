@@ -908,9 +908,9 @@ Escala: [1] Muy malo · [2] Malo · [3] Regular · [4] Bueno · [5] Muy bueno
 
 | Rubro | Angie Esquivel | Alejandro Quesada |
 |---|:-:|:-:|
-| Aprendizaje de servicios | | |
-| Aprendizaje de IaC | | |
-| Aprendizaje de PaaS | | |
+| Aprendizaje de servicios | 5 | 5 |
+| Aprendizaje de IaC | 5 | 5 |
+| Aprendizaje de PaaS | 5 | 5 |
 
 # Lecciones aprendidas
 
