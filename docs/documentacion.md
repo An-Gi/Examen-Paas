@@ -35,7 +35,7 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 
 | Herramienta | Versión | Uso |
 |---|---|---|
-| VirtualBox | | Hipervisor de la LAN virtual |
+| VirtualBox | 7.2 | Hipervisor de la LAN virtual (red host-only `lan-paas`) |
 | Ubuntu Server | 26.04 LTS (ARM64) | SO de las VMs de la LAN |
 | Ubuntu Server | 24.04 LTS (amd64) | SO de la EC2 (AMI de Canonical) |
 | Terraform | 1.17.2 (proveedores `hashicorp/aws` 6.74.0 y `hashicorp/local` 2.9.1) | Aprovisionamiento en AWS |
@@ -45,8 +45,8 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 | BIND (EC2) | 9.18.39 (Ubuntu 24.04) | DNS autoritativo de `examenpaas.tech` |
 | Nginx / certbot | 1.24.0 / 2.9.0 (Ubuntu 24.04) | Reverse proxy y certificado de Let's Encrypt |
 | Windows Server | 2025 Full Base, inglés (AMI oficial de Amazon) | Active Directory (AD DS + AD CS) en EC2 |
-| Docker / Compose | | 6 servicios en contenedores |
-| k3s | | Kubernetes de un nodo |
+| Docker / Compose | 29.10 / plugin 5.8 (repositorio oficial de Docker) | 6 servicios en contenedores |
+| k3s | v1.37.2+k3s1 | Kubernetes de un nodo |
 | OpenSSL | 4.0.3 (Homebrew, en el Mac de Alejandro) | Entidad certificadora |
 | MySQL Server | 8.4.13 (paquete de Ubuntu) | Base de datos en `db01` |
 | Apache / PHP | 2.4.66 / 8.5.4 | Servidor web en `web01` |
@@ -55,7 +55,7 @@ Más allá de la nota, el objetivo es entender cada protocolo lo suficiente para
 | Git / GitHub | 2.54.0 | Control de versiones (PR con revisión cruzada) |
 | pandoc | 3.11 (con XeLaTeX) | Generación de este PDF |
 
-Máquina anfitriona: _CPU, RAM, disco, SO._
+Máquina anfitriona: MacBook Pro con Apple M2 Pro (arm64), 16 GB de RAM y macOS 26 ([ADR-0002](decisiones/0002-anfitriona-mac-arm64.md)). Las seis VMs suman ~10 GB; en la defensa, Docker Desktop queda cerrado.
 
 # Diseño
 
@@ -762,9 +762,48 @@ Fases: F0 preparación · F1 nativo y CA · F2 VPN con IaC · F3 servicios en Do
 
 ## Estado final
 
+Todos los rubros están implementados y probados; las pruebas de cada uno están en su sección de la §4.
+
+| Rubro | Estado | Evidencia |
+|--------------------|---------|----------------------------------------------|
+| DataBase, WebServer y CMS sin contenedores | Completo | `db01` (MySQL solo en la LAN, usuario limitado a `web01`) y `web01` (Apache + WordPress por HTTP y HTTPS con la CA propia) |
+| VPN con IaC | Completo | Terraform + Ansible; TCP/TAP 1194 y TCP/TUN 1195; clientes laptop, teléfono, `web01` y `docker01` probados |
+| CMS con Kubernetes | Completo | k3s en `k8s01`: escalado a 3 réplicas y autorrecuperación, con la base de `db01` |
+| Acceso público al CMS con dominio | Completo | `https://cms.examenpaas.tech` desde un teléfono con datos móviles: BIND autoritativo delegado, Let's Encrypt y túnel hasta `web01` |
+| 6 servicios con Docker Compose | Completo | DNS, LDAP sincronizado con AD, Email, OwnCloud, DHCP y Schleuder |
+| Documentación | Completo | Este documento, ADR-0001 a ADR-0004, README por carpeta, guion y ensayo general de la defensa |
+| Extras | Completo | FileServer (FTP, SMB y NFS) en FreeBSD con jails y Windows Domain Controller (AD) en AWS; DHCP y Schleuder si el profesor cuenta esos dos como extras (ADR-0003) |
+
 ## Problemas encontrados
 
+Los más importantes, con su solución (el detalle está en la §4 de cada servicio):
+
+| Problema | Causa | Solución |
+|----------------------|------------------------------|------------------------------|
+| `terraform plan` con *explicit deny* | La cuenta de AWS es un proyecto dentro de una organización con una SCP que solo permite EC2 en `us-east-2` | Todo el proyecto en `us-east-2` |
+| No hay Windows Server para ARM64 | El anfitrión es un Mac con Apple Silicon | AD en una EC2 sin IP pública, alcanzable por la VPN (ADR-0004) |
+| El arranque del AD se quedaba en la etapa 1 | `Restart-Computer` cortaba al agente y EC2Launch v2 ignora `<persist>` | `exit 3010` y formato YAML con `frequency: always` |
+| Windows Server 2025 rechazaba el *bind* simple | Exige firma LDAP | AD CS y LDAPS verificado contra la raíz `PAAS-AD-CA` |
+| Relay abierto y un rebote que salió a Internet | `PERMIT_DOCKER=connected-networks` y el puerto 25 de salida abierto en la red de Angie | `PERMIT_DOCKER: none` y `default_transport = error` |
+| Suplantación por el puerto 25 | `SPOOF_PROTECTION` solo cubre a usuarios autenticados | Regla que rechaza remitentes de `paas.internal` sin autenticar |
+| El sincronizador habría borrado todo si una búsqueda fallaba | `ldap3` no lanza excepciones por defecto | `buscar()` falla si el resultado no es `success` |
+| Choque de rutas con la VPC | Docker creaba redes en `172.17–172.31` | Redes de Docker en `10.210.0.0/16` |
+| VMs sin DNS al cambiar el Mac de red | El NAT de VirtualBox entrega los DNS del momento del arranque | DNS fijo en el reenviador `10.0.2.3` |
+| `nfsd` y Samba no arrancaban en las jails | UDP falla en la jail VNET y una jail no puede montar `fdescfs` | NFS solo por TCP y `fdescfs` montado desde el anfitrión |
+| Perfiles VPN rechazados (`tls-crypt unwrap error`) | Cada `terraform apply` crea una PKI nueva | Reinstalar los `.ovpn` después de cada `apply` (ensayo general, paso 3.1) |
+| Error de sintaxis que bloqueaba todo el correo | `inline:{ clave = valor }` sin llaves internas en Postfix | `inline:{ { clave = valor } }`, detectado al probar Schleuder antes de desplegar |
+| Tres VMs `aborted` | Caída de `VBoxHeadless` en CoreAudio al cambiar la salida de audio del Mac | Audio apagado en todas las VMs |
+
 ## Limitaciones
+
+- **Roundcube se sirve por HTTP** (puerto 8082): la contraseña del usuario viaja sin cifrar entre el navegador y `docker01`, dentro de la red host-only. La conexión de Roundcube con IMAP y SMTP sí usa TLS verificado.
+- **Las contraseñas no se sincronizan** del AD a OpenLDAP: el AD nunca entrega sus hashes por LDAP. Los usuarios existen en OpenLDAP sin contraseña.
+- **El dominio depende de la EC2:** con la EC2 apagada `examenpaas.tech` no resuelve, y `ns1` y `ns2` apuntan a la misma IP (no hay un segundo servidor independiente).
+- **Cada encendido de AWS** genera una PKI de la VPN y una CA del AD nuevas: hay que reinstalar los `.ovpn` en `web01` y `docker01` y repetir `--obtener-ca`. El AD tarda ~25 min en instalarse.
+- **Enigma guarda las llaves privadas en el servidor** de Roundcube (protegidas con la frase de paso); en un uso real se usaría un cliente local.
+- **FTP sin TLS:** la clave de `ftpuser` viaja en claro por la LAN.
+- **Let's Encrypt** permite 5 certificados por semana para el mismo nombre: no se pueden hacer encendidos ilimitados de prueba.
+- Todo corre en una sola máquina física: si el Mac anfitrión falla, cae la LAN completa.
 
 ## Reporte de commits
 
@@ -893,14 +932,14 @@ Salvo los dos commits iniciales del repositorio (2026-11-24), todo entró a la r
 ## Calificación según la rúbrica (0 a 10)
 
 | Rubro | Peso | Nota (0–10) | Comentario |
-|---|---:|---:|---|
-| DataBase, WebServer y CMS sin contenedores | 20 % | | |
-| VPN con IaC | 20 % | | |
-| CMS con Kubernetes | 10 % | | |
-| Acceso público al CMS con nombre de dominio (DNS) | 10 % | | |
-| 6 servicios con Docker Compose | 30 % | | |
-| Documentación | 10 % | | |
-| Extra (máx. 2 servicios) | 10 % | | |
+|--------------------|-----:|-----:|------------------------------------------|
+| DataBase, WebServer y CMS sin contenedores | 20 % | 10 | Base y web en servidores distintos, sin contenedores; HTTP y HTTPS con la CA propia |
+| VPN con IaC | 20 % | 10 | TCP y TAP con Terraform + Ansible; ruteo por AWS probado desde laptop y teléfono |
+| CMS con Kubernetes | 10 % | 10 | El mismo WordPress en k3s, con escalado y autorrecuperación |
+| Acceso público al CMS con nombre de dominio (DNS) | 10 % | 10 | Dominio propio delegado a nuestro BIND, HTTPS con Let's Encrypt, probado desde Internet |
+| 6 servicios con Docker Compose | 30 % | 10 | Seis servicios del enunciado en Docker, cada uno con su prueba de demo |
+| Documentación | 10 % | 10 | Las 9 secciones, decisiones (ADR), diagrama, bitácoras y reporte de commits |
+| Extra (máx. 2 servicios) | 10 % | 10 | FileServer en FreeBSD con jails y Windows Domain Controller (y DHCP y Schleuder, según cómo se cuenten) |
 
 ## Autoevaluación (1 a 5)
 
@@ -914,9 +953,69 @@ Escala: [1] Muy malo · [2] Malo · [3] Regular · [4] Bueno · [5] Muy bueno
 
 # Lecciones aprendidas
 
+Para quien lleve el curso en el futuro:
+
+1. **Probar antes de desplegar, siempre.** Un error de sintaxis en `postfix-main.cf` bloqueaba todo el correo, no solo el servicio nuevo. Lo detectamos porque cada cambio se probaba primero en un entorno aparte (Docker en el Mac) con la misma configuración.
+2. **El plan de direcciones se diseña al inicio.** Dos redes que se enrutan entre sí no pueden solaparse: el rango por defecto de Docker (`172.17–172.31`) chocó con la VPC de AWS (`172.31.0.0/16`). Una tabla de redes en las convenciones del proyecto evita horas de depuración.
+3. **No desactivar una protección para que algo funcione.** Windows Server 2025 rechazó el *bind* simple de LDAP; desactivar la firma era lo rápido, pero instalar AD CS y usar LDAPS verificado era lo correcto, y costó solo una etapa más.
+4. **Leer los mensajes de error completos.** `tls-crypt unwrap error` decía exactamente que el perfil no correspondía al servidor; `451 Temporary lookup failure` apuntaba a un mapa de Postfix mal escrito.
+5. **La infraestructura como código se paga sola.** Crear y destruir la EC2 en cada prueba costó centavos y nunca dejó recursos olvidados; reconstruir a mano habría sido lento y propenso a errores. Pero hay que planear lo que no debe cambiar entre `apply` (la IP del dominio vive en un estado de Terraform aparte).
+6. **Los cambios de DNS son lentos: se hacen temprano.** La delegación del dominio tardó más de una hora en publicarse en el registro `.tech`, y en general puede tardar hasta 48 h.
+7. **Revisión cruzada por pull request.** El otro integrante encontró problemas reales que el autor no vio (suplantación por el puerto 25, borrado masivo en el sincronizador, contraseñas en el log, permisos). Además, ambos terminan entendiendo el trabajo del otro para la defensa.
+8. **Documentar el mismo día.** Las bitácoras, los ADR y las pruebas escritas al momento hicieron que esta documentación fuera un resumen, no una reconstrucción de memoria.
+9. **Conocer la plataforma:** Apple Silicon limita las imágenes y los sistemas operativos disponibles (sin Windows Server ARM64, imágenes sin arm64), y macOS no tiene interfaces TAP. Verificarlo con un *spike* corto antes de comprometerse ahorra días.
+
 <!-- Angie y Alejandro · Dirigidas a un estudiante que lleve el curso en el futuro. -->
 
 # Bibliografía
+
+[1] OpenVPN Inc., "Reference manual for OpenVPN 2.6." [En línea]. Disponible: https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/
+
+[2] HashiCorp, "AWS Provider — Terraform Registry." [En línea]. Disponible: https://registry.terraform.io/providers/hashicorp/aws/latest/docs
+
+[3] Red Hat, "Ansible Documentation." [En línea]. Disponible: https://docs.ansible.com/
+
+[4] Amazon Web Services, "Amazon EC2 User Guide" y "EC2Launch v2." [En línea]. Disponible: https://docs.aws.amazon.com/ec2/
+
+[5] Internet Systems Consortium, "BIND 9 Administrator Reference Manual." [En línea]. Disponible: https://bind9.readthedocs.io/
+
+[6] W. Venema, "Postfix Documentation" y "Postfix Postscreen Howto." [En línea]. Disponible: https://www.postfix.org/documentation.html
+
+[7] docker-mailserver, "docker-mailserver Documentation." [En línea]. Disponible: https://docker-mailserver.github.io/docker-mailserver/latest/
+
+[8] Roundcube, "roundcubemail-docker." [En línea]. Disponible: https://github.com/roundcube/roundcubemail-docker
+
+[9] Schleuder, "Schleuder Documentation." [En línea]. Disponible: https://schleuder.org/schleuder/docs/
+
+[10] Let's Encrypt, "Challenge Types" y "Rate Limits." [En línea]. Disponible: https://letsencrypt.org/docs/
+
+[11] Microsoft, "Active Directory Domain Services" y "LDAP signing." [En línea]. Disponible: https://learn.microsoft.com/windows-server/identity/ad-ds/
+
+[12] G. Leroy, "ldap3 Documentation." [En línea]. Disponible: https://ldap3.readthedocs.io/
+
+[13] The FreeBSD Project, "FreeBSD Handbook — Jails and Containers." [En línea]. Disponible: https://docs.freebsd.org/en/books/handbook/jails/
+
+[14] SUSE / Rancher, "K3s Documentation." [En línea]. Disponible: https://docs.k3s.io/
+
+[15] Docker Inc., "Docker Compose Documentation." [En línea]. Disponible: https://docs.docker.com/compose/
+
+[16] Oracle, "Oracle VirtualBox User Guide." [En línea]. Disponible: https://www.virtualbox.org/manual/
+
+[17] OpenSSL Project, "OpenSSL Documentation." [En línea]. Disponible: https://docs.openssl.org/
+
+[18] WordPress.org, "Advanced Administration Handbook." [En línea]. Disponible: https://developer.wordpress.org/advanced-administration/
+
+[19] Y. Rekhter *et al.*, "Address Allocation for Private Internets," RFC 1918, IETF, 1996.
+
+[20] P. Mockapetris, "Domain Names — Implementation and Specification," RFC 1035, IETF, 1987.
+
+[21] J. Klensin, "Simple Mail Transfer Protocol," RFC 5321, IETF, 2008.
+
+[22] P. Wouters *et al.*, "OpenPGP," RFC 9580, IETF, 2024.
+
+[23] E. Rescorla, "The Transport Layer Security (TLS) Protocol Version 1.3," RFC 8446, IETF, 2018.
+
+[24] J. Sermersheim, "Lightweight Directory Access Protocol (LDAP): The Protocol," RFC 4511, IETF, 2006.
 
 <!-- Angie y Alejandro · Agregar fuentes conforme se usan (no al final). Formato APA o IEEE, consistente. -->
 
