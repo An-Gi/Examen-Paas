@@ -809,47 +809,16 @@ Los más importantes, con su solución (el detalle está en la §4 de cada servi
 
 <!-- commits:inicio -->
 
-Generado el 2026-12-06 desde `origin/main` (6722a13). Las identidades de cada integrante (terminal y GitHub web) se unen con `.mailmap`; las líneas no cuentan los commits de merge.
+Generado el 2026-12-06 desde `origin/main` (6722a13). Solo commits propios: no incluye los commits de merge. Las identidades de cada integrante (terminal y GitHub web) se unen con `.mailmap`.
 
 ### Resumen por integrante
 
-| Integrante | Commits propios | Líneas agregadas | Líneas quitadas | Merges |
-|---|---:|---:|---:|---:|
-| Alejandro Quesada | 40 | 3566 | 610 | 10 |
-| Angie Esquivel | 33 | 5615 | 299 | 22 |
+| Integrante | Commits | Líneas agregadas | Líneas quitadas |
+|---|---:|---:|---:|
+| Alejandro Quesada | 40 | 3566 | 610 |
+| Angie Esquivel | 33 | 5615 | 299 |
 
-### Pull requests integrados
-
-Salvo los dos commits iniciales del repositorio (2026-11-24), todo entró a la rama principal por un PR revisado por el otro integrante. La columna de merges del resumen incluye además los merges de `main` en una rama para resolver conflictos.
-
-| PR | Fecha | Integrado por | Rama |
-|----:|----------|-------------|-----------------------------|
-| #1 | 2026-11-26 | Angie Esquivel | `feat/f0-kickoff-anfitriona` |
-| #2 | 2026-11-26 | Angie Esquivel | `feat/f2-vpn-iac` |
-| #3 | 2026-11-26 | Alejandro Quesada | `docs/f0-bitacora-a` |
-| #4 | 2026-11-26 | Alejandro Quesada | `feat/f2-vpn-tun` |
-| #5 | 2026-11-27 | Angie Esquivel | `docs/f0-respuestas-profesor` |
-| #6 | 2026-11-27 | Angie Esquivel | `feat/f1-ca-nativo` |
-| #7 | 2026-11-27 | Angie Esquivel | `feat/f3-archivos` |
-| #8 | 2026-11-27 | Angie Esquivel | `feat/f4-k8s` |
-| #9 | 2026-11-27 | Angie Esquivel | `docs/f7-red-defensa` |
-| #10 | 2026-11-30 | Alejandro Quesada | `docs/f0-adr-0003-actualizacion` |
-| #11 | 2026-11-30 | Alejandro Quesada | `feat/f3-dns-bind9` |
-| #12 | 2026-11-30 | Alejandro Quesada | `feat/f3-email` |
-| #13 | 2026-11-30 | Angie Esquivel | `feat/f3-ldap-ad` |
-| #14 | 2026-11-30 | Angie Esquivel | `fix/f0-dns-nat-vms` |
-| #15 | 2026-11-30 | Angie Esquivel | `docs/f3-bitacora-b` |
-| #16 | 2026-12-01 | Angie Esquivel | `feat/f3-fileserver-freebsd` |
-| #17 | 2026-12-02 | Angie Esquivel | `feat/f6-dhcp` |
-| #18 | 2026-12-02 | Angie Esquivel | `docs/router-dns-rebind` |
-| #19 | 2026-12-02 | Angie Esquivel | `docs/backlog-b-fileserver` |
-| #20 | 2026-12-02 | Angie Esquivel | `feat/f7-chequeo-defensa` |
-| #21 | 2026-12-04 | Alejandro Quesada | `feat/f5-acceso-publico` |
-| #22 | 2026-12-04 | Alejandro Quesada | `feat/f6-schleuder` |
-| #23 | 2026-12-06 | Angie Esquivel | `docs/f7-ensayo-general` |
-| #24 | 2026-12-06 | Alejandro Quesada | `fix/f5-revision-b` |
-
-### Historial (sin merges)
+### Historial
 
 | Fecha | Integrante | Commit | Mensaje |
 |----------|-------------|-------|------------------------------------------------------|
