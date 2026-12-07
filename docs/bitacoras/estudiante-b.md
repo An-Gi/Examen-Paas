@@ -27,3 +27,4 @@
 | 2026-12-02 | Router DD-WRT: sitios del TEC sin resolver (No DNS Rebind), DHCP recuperado, Telnet apagado y documentación | 1.0 | F7 |
 | 2026-12-02 | Chequeo previo a la defensa (chequeo-previo.sh), guion con 6 VMs y audio apagado en las VMs (caída de VBox) | 0.5 | F7 |
 | 2026-12-04 | Ensayo general de la defensa (ensayo-general.md), estado del README y pendientes; revisión de los PR #21 y #22 | 0.5 | F7 |
+| 2026-12-06 | Pruebas finales | 3.0 | F7 |
