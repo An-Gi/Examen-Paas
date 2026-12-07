@@ -710,9 +710,15 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 | 2026-11-26 | Prueba real de la VPN: terraform apply, make vpn x2, clientes laptop (TAP), web01 y teléfono (TUN), destroy | 1 | F2 |
 | 2026-11-28 | BIND9 en Docker: imagen arm64, zonas paas.internal, allow-transfer none y pruebas con dig en local | 1 | F3 |
 | 2026-11-28 | Email (docker-mailserver + Roundcube, TLS de la CA) y LDAP sincronizado con AD en EC2 (LDAPS, AD CS); pruebas | 3.5 | F3 |
+| 2026-11-28 | IP fija aparte y BIND autoritativo de examenpaas.tech; cambio de nameservers en name.com | 1 | F5 |
+| 2026-11-30 | Revisión del PR #14 y rol nginx_proxy (Nginx + Let's Encrypt) | 1.5 | F5 |
+| 2026-12-01 | Prueba de punta a punta de F5 en AWS y corrección del script del AD | 2 | F5 |
+| 2026-12-01 | Schleuder: imagen, integración con el correo, Enigma y pruebas | 2.5 | F6 |
 | 2026-12-01 | Sesión de pruebas conjunta (A y B): VPN en web01 y docker01, sincronización AD → LDAP en Docker y demás servicios | 3 | F3 |
+| 2026-12-02 | Revisión de los PRs #16–#20, guion y chequeo de la defensa, PRs #21 y #22 | 1 | F7 |
+| 2026-12-06 | Encendidos de prueba, observaciones de la revisión (#24) y documentación (§1–§5, diagrama, reporte de commits) | 1.5 | F7 |
 | 2026-12-06 | Pruebas finales | 3 | F7 |
-| **Total** | | **19.5** | |
+| **Total** | | **29** | |
 
 ## Alejandro Quesada (@AleQuesada2012)
 
@@ -740,11 +746,11 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 ## Resumen por fase
 
-| Integrante | F0 | F1 | F2 | F3 | F4 | F6 | F7 | Total |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Angie Esquivel | 8 | — | 1 | 7.5 | — | — | 3 | **19.5** |
-| Alejandro Quesada | 5.33 | 2 | — | 9.5 | 1 | 1 | 6 | **24.83** |
-| **Grupo** | 13.33 | 2 | 1 | 17 | 1 | 1 | 9 | **44.33** |
+| Integrante | F0 | F1 | F2 | F3 | F4 | F5 | F6 | F7 | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Angie Esquivel | 8 | — | 1 | 7.5 | — | 4.5 | 2.5 | 5.5 | **29** |
+| Alejandro Quesada | 5.33 | 2 | — | 9.5 | 1 | — | 1 | 6 | **24.83** |
+| **Grupo** | 13.33 | 2 | 1 | 17 | 1 | 4.5 | 3.5 | 11.5 | **53.83** |
 
 Fases: F0 preparación · F1 nativo y CA · F2 VPN con IaC · F3 servicios en Docker, AD y FileServer · F4 Kubernetes · F5 acceso público · F6 extras · F7 documentación y defensa.
 
