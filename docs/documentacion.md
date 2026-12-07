@@ -696,21 +696,59 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 # Actividades realizadas por estudiante
 
-<!-- Alejandro · Generar con `make horas-md` y pegar aquí. Una línea por actividad. -->
+<!-- horas:inicio -->
 
-## Angie Esquivel
+## Angie Esquivel (@An-Gi)
 
-| Fecha | Actividad | Horas |
-|---|---|---:|
-| | | |
-| **Total** | | **0** |
+| Fecha | Actividad | Horas | Fase |
+|----------|--------------------------------------------------|-----:|----:|
+| 2026-11-25 | Kick-off (A+B): lectura del enunciado y rúbrica, roles A/B y dominio público examenpaas.tech | 2 | F0 |
+| 2026-11-26 | AWS cuenta nueva: MFA del usuario root y presupuesto de USD 5 con alertas | 0.5 | F0 |
+| 2026-11-26 | AWS: cuenta, usuario IAM terraform-examen, perfil CLI; diagnóstico del SCP (región us-east-2); terraform plan | 2.5 | F0 |
+| 2026-11-26 | Dominio examenpaas.tech (GitHub Student Pack): name.com, quitar parking, prueba de registro A con dig | 2 | F0 |
+| 2026-11-26 | Herramientas: Homebrew, Terraform (tap de HashiCorp), AWS CLI, Ansible, pre-commit; make verificar ROL=a | 1 | F0 |
+| 2026-11-26 | Prueba real de la VPN: terraform apply, make vpn x2, clientes laptop (TAP), web01 y teléfono (TUN), destroy | 1 | F2 |
+| 2026-11-28 | BIND9 en Docker: imagen arm64, zonas paas.internal, allow-transfer none y pruebas con dig en local | 1 | F3 |
+| 2026-11-28 | Email (docker-mailserver + Roundcube, TLS de la CA) y LDAP sincronizado con AD en EC2 (LDAPS, AD CS); pruebas | 3.5 | F3 |
+| 2026-12-01 | Sesión de pruebas conjunta (A y B): VPN en web01 y docker01, sincronización AD → LDAP en Docker y demás servicios | 3 | F3 |
+| 2026-12-06 | Pruebas finales | 3 | F7 |
+| **Total** | | **19.5** | |
 
-## Alejandro Quesada
+## Alejandro Quesada (@AleQuesada2012)
 
-| Fecha | Actividad | Horas |
-|---|---|---:|
-| | | |
-| **Total** | | **0** |
+| Fecha | Actividad | Horas | Fase |
+|----------|--------------------------------------------------|-----:|----:|
+| 2026-11-25 | Kick-off (A+B): lectura del enunciado y rúbrica, roles A/B y dominio público examenpaas.tech | 2 | F0 |
+| 2026-11-25 | Preparación de las máquinas virtuales a partir de la plantilla, configuración de SSH y dependencias | 2.5 | F0 |
+| 2026-11-27 | CA con OpenSSL, MySQL en db01 y WordPress en web01 (HTTP/HTTPS), con pruebas | 1.5 | F1 |
+| 2026-11-27 | Diagnóstico de falta de memoria en db01, ajustes de estabilidad y snapshots fase1-ok | 0.5 | F1 |
+| 2026-11-27 | Docker en docker01; OwnCloud, FTP y SMB con montajes rclone/cifs probados desde web01 | 1 | F3 |
+| 2026-11-27 | Respuestas del profesor (#2–#9) y ADR-0003: alcance de servicios y extras | 0.5 | F0 |
+| 2026-11-27 | Router Linksys E1200 V2 (DD-WRT) en la red del TEC para la defensa, con pruebas de salida y documentación | 1 | F7 |
+| 2026-11-27 | k3s en k8s01 y WordPress con la base de db01; pruebas de escalado y autorrecuperación | 1 | F4 |
+| 2026-11-30 | DNS de las VMs fijo en el reenviador del NAT de VirtualBox (dns-nat.sh), con pruebas tras reiniciar | 0.33 | F0 |
+| 2026-11-30 | Revisión del PR #12 (correo) en docker01 con la CA real: mail.crt, suplantación por el 25, permisos y LibreSSL | 2 | F3 |
+| 2026-11-30 | Revisión del PR #13 (LDAP + AD): conflictos, permisos en docker01, borrado masivo del sincronizador y subredes | 1.5 | F3 |
+| 2026-12-01 | Extra DHCP: red interna wan-dhcp, 3.ª NIC de docker01, dhcpd en 07-dhcp y VM cliente-dhcp probada | 1 | F6 |
+| 2026-12-01 | FileServer en FreeBSD: spike de files01 (15.1 arm64), jails ftp/smb/nfs y montajes probados desde web01 | 2 | F3 |
+| 2026-12-01 | Sesión de pruebas conjunta (A y B): VPN en web01 y docker01, sincronización AD → LDAP en Docker y demás servicios | 3 | F3 |
+| 2026-12-02 | Chequeo previo a la defensa (chequeo-previo.sh), guion con 6 VMs y audio apagado en las VMs (caída de VBox) | 0.5 | F7 |
+| 2026-12-02 | Router DD-WRT: sitios del TEC sin resolver (No DNS Rebind), DHCP recuperado, Telnet apagado y documentación | 1 | F7 |
+| 2026-12-04 | Ensayo general de la defensa (ensayo-general.md), estado del README y pendientes; revisión de los PR #21 y #22 | 0.5 | F7 |
+| 2026-12-06 | Pruebas finales | 3 | F7 |
+| **Total** | | **24.83** | |
+
+## Resumen por fase
+
+| Integrante | F0 | F1 | F2 | F3 | F4 | F6 | F7 | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Angie Esquivel | 8 | — | 1 | 7.5 | — | — | 3 | **19.5** |
+| Alejandro Quesada | 5.33 | 2 | — | 9.5 | 1 | 1 | 6 | **24.83** |
+| **Grupo** | 13.33 | 2 | 1 | 17 | 1 | 1 | 9 | **44.33** |
+
+Fases: F0 preparación · F1 nativo y CA · F2 VPN con IaC · F3 servicios en Docker, AD y FileServer · F4 Kubernetes · F5 acceso público · F6 extras · F7 documentación y defensa.
+
+<!-- horas:fin -->
 
 # Autoevaluación
 

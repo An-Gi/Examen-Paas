@@ -19,8 +19,12 @@ verificar: ## Herramientas del equipo (ROL=a | ROL=b | ROL=todos)
 horas: ## Suma y valida las bitácoras
 	@python3 scripts/bitacora/sumar-horas.py docs/bitacoras
 
-horas-md: ## Tablas de horas para la §5 -> docs/build/horas.md
-	@mkdir -p $(BUILD) && python3 scripts/bitacora/sumar-horas.py docs/bitacoras --markdown > $(BUILD)/horas.md && echo "$(BUILD)/horas.md"
+horas-md: ## Tablas de horas para la §5 -> docs/build/horas.md y dentro de docs/documentacion.md
+	@mkdir -p $(BUILD) && python3 scripts/bitacora/sumar-horas.py docs/bitacoras --markdown > $(BUILD)/horas.md
+	@awk -v f=$(BUILD)/horas.md 'BEGIN { while ((getline l < f) > 0) r = r l "\n" } \
+	  /<!-- horas:inicio -->/ { print; printf "\n%s\n", r; salto = 1; next } \
+	  /<!-- horas:fin -->/ { salto = 0 } !salto' docs/documentacion.md > $(BUILD)/doc.tmp \
+	  && mv $(BUILD)/doc.tmp docs/documentacion.md && echo "$(BUILD)/horas.md y §5 de docs/documentacion.md"
 
 commits: ## Reporte de commits para la §6 -> docs/build/commits.md y dentro de docs/documentacion.md
 	@mkdir -p $(BUILD) && bash scripts/git/reporte-commits.sh > $(BUILD)/commits.md
