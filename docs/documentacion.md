@@ -731,7 +731,128 @@ usuario1, usuario2 ◄──── buzones ◄──25 (STARTTLS)────┘
 
 ## Reporte de commits
 
-<!-- `make commits` → docs/build/commits.md -->
+<!-- Se regenera con `make commits` (inserta el reporte entre estas marcas). Correrlo antes de `make pdf`. -->
+<!-- commits:inicio -->
+
+Generado el 2026-12-06 desde `origin/main` (6722a13). Las identidades de cada integrante (terminal y GitHub web) se unen con `.mailmap`; las líneas no cuentan los commits de merge.
+
+### Resumen por integrante
+
+| Integrante | Commits propios | Líneas agregadas | Líneas quitadas | Merges |
+|---|---:|---:|---:|---:|
+| Alejandro Quesada | 40 | 3566 | 610 | 10 |
+| Angie Esquivel | 33 | 5615 | 299 | 22 |
+
+### Pull requests integrados
+
+Salvo los dos commits iniciales del repositorio (2026-11-24), todo entró a la rama principal por un PR revisado por el otro integrante. La columna de merges del resumen incluye además los merges de `main` en una rama para resolver conflictos.
+
+| PR | Fecha | Integrado por | Rama |
+|----:|----------|-------------|-----------------------------|
+| #1 | 2026-11-26 | Angie Esquivel | `feat/f0-kickoff-anfitriona` |
+| #2 | 2026-11-26 | Angie Esquivel | `feat/f2-vpn-iac` |
+| #3 | 2026-11-26 | Alejandro Quesada | `docs/f0-bitacora-a` |
+| #4 | 2026-11-26 | Alejandro Quesada | `feat/f2-vpn-tun` |
+| #5 | 2026-11-27 | Angie Esquivel | `docs/f0-respuestas-profesor` |
+| #6 | 2026-11-27 | Angie Esquivel | `feat/f1-ca-nativo` |
+| #7 | 2026-11-27 | Angie Esquivel | `feat/f3-archivos` |
+| #8 | 2026-11-27 | Angie Esquivel | `feat/f4-k8s` |
+| #9 | 2026-11-27 | Angie Esquivel | `docs/f7-red-defensa` |
+| #10 | 2026-11-30 | Alejandro Quesada | `docs/f0-adr-0003-actualizacion` |
+| #11 | 2026-11-30 | Alejandro Quesada | `feat/f3-dns-bind9` |
+| #12 | 2026-11-30 | Alejandro Quesada | `feat/f3-email` |
+| #13 | 2026-11-30 | Angie Esquivel | `feat/f3-ldap-ad` |
+| #14 | 2026-11-30 | Angie Esquivel | `fix/f0-dns-nat-vms` |
+| #15 | 2026-11-30 | Angie Esquivel | `docs/f3-bitacora-b` |
+| #16 | 2026-12-01 | Angie Esquivel | `feat/f3-fileserver-freebsd` |
+| #17 | 2026-12-02 | Angie Esquivel | `feat/f6-dhcp` |
+| #18 | 2026-12-02 | Angie Esquivel | `docs/router-dns-rebind` |
+| #19 | 2026-12-02 | Angie Esquivel | `docs/backlog-b-fileserver` |
+| #20 | 2026-12-02 | Angie Esquivel | `feat/f7-chequeo-defensa` |
+| #21 | 2026-12-04 | Alejandro Quesada | `feat/f5-acceso-publico` |
+| #22 | 2026-12-04 | Alejandro Quesada | `feat/f6-schleuder` |
+| #23 | 2026-12-06 | Angie Esquivel | `docs/f7-ensayo-general` |
+| #24 | 2026-12-06 | Alejandro Quesada | `fix/f5-revision-b` |
+
+### Historial (sin merges)
+
+| Fecha | Integrante | Commit | Mensaje |
+|----------|-------------|-------|------------------------------------------------------|
+| 2026-12-06 | Angie Esquivel | `6565083` | fix(f5): observaciones de B en #21 y #22 |
+| 2026-12-04 | Alejandro Quesada | `50947a0` | docs(demo): ensayo general de la defensa y estado del proyecto en Fase 7 |
+| 2026-12-02 | Angie Esquivel | `d372cd2` | feat(schleuder): en compose.sh todos, serial de la zona y comandos de la demo |
+| 2026-12-02 | Angie Esquivel | `4437493` | docs(demo): comandos de A en el guion y chequeo del AD y del BIND público |
+| 2026-12-02 | Angie Esquivel | `3e2fdb7` | fix(dns): permitir las redes de Docker 10.210.0.0/16 en el BIND interno |
+| 2026-12-02 | Alejandro Quesada | `24b7544` | feat(demo): chequeo previo a la defensa y guion con las seis VMs (F7) |
+| 2026-12-02 | Alejandro Quesada | `f89bfa8` | docs(division): backlog de B con el FileServer en FreeBSD y tareas de la F7 |
+| 2026-12-02 | Alejandro Quesada | `8a0e935` | docs(bitacora): horas de B del 2026-12-02 (router DD-WRT y DNS del TEC) |
+| 2026-12-02 | Alejandro Quesada | `05a4138` | docs(red): router DD-WRT sin No DNS Rebind para que resuelvan los sitios del TEC |
+| 2026-12-01 | Angie Esquivel | `747b262` | feat(schleuder): lista de correo cifrada sobre el email (extra f6) |
+| 2026-12-01 | Angie Esquivel | `41ed846` | fix(ad): huella de la raíz desde el almacén de certificados y pruebas conjuntas |
+| 2026-12-01 | Alejandro Quesada | `84c1c9f` | docs(dhcp): cliente-dhcp renombrado; el nombre nuevo se ve en el DORA al reiniciar |
+| 2026-12-01 | Alejandro Quesada | `1e7343b` | docs(bitacora): sesión de pruebas conjunta (A y B) y extra DHCP de B |
+| 2026-12-01 | Alejandro Quesada | `5339583` | feat(dhcp): DHCPD en la red interna wan-dhcp (07-dhcp) con VM cliente (F6) |
+| 2026-12-01 | Alejandro Quesada | `b2da3e3` | refactor(docker): FTP y SMB en Docker pasan a respaldo (90-respaldo-ftp, 90-respaldo-smb) |
+| 2026-12-01 | Alejandro Quesada | `47b28bc` | docs(bitacora): horas de B del 2026-12-01 (FileServer en FreeBSD) |
+| 2026-12-01 | Alejandro Quesada | `6053ddb` | feat(dns): ftp, smb, nfs y files01 apuntan a las jails de files01 |
+| 2026-12-01 | Alejandro Quesada | `0fdca51` | feat(freebsd): FileServer con FTP, SMB y NFS en jails de files01 (F3) |
+| 2026-11-30 | Angie Esquivel | `78cfcc1` | feat(proxy): nginx en la ec2 con let's encrypt hacia web01 por el túnel |
+| 2026-11-30 | Alejandro Quesada | `8fe1422` | docs(bitacora): horas de B del 2026-11-30 (revisión del PR #13) |
+| 2026-11-30 | Alejandro Quesada | `e2ab25b` | docs(ldap): pruebas en docker01 y correcciones de la revisión de B |
+| 2026-11-30 | Alejandro Quesada | `e9bd2a7` | fix(tf): contraseñas del AD en variables dentro del script de arranque |
+| 2026-11-30 | Alejandro Quesada | `357e609` | feat(docker): subredes de Compose en 10.210.0.0/16 |
+| 2026-11-30 | Alejandro Quesada | `7479e1b` | fix(ldap): el sincronizador no borra todo si una búsqueda falla |
+| 2026-11-30 | Alejandro Quesada | `841fa87` | fix(docker): desplegar.sh protege solo ~/paas y conserva los permisos del repo |
+| 2026-11-30 | Alejandro Quesada | `369b9dd` | docs(bitacora): horas de B del 2026-11-30 (revisión del PR #12 y DNS de las VMs) |
+| 2026-11-30 | Alejandro Quesada | `773891d` | fix(vm): DNS de las VMs fijo en el reenviador del NAT de VirtualBox |
+| 2026-11-30 | Alejandro Quesada | `9b8ffb1` | docs(email): pruebas en docker01 con la CA real y correcciones de la revisión |
+| 2026-11-30 | Alejandro Quesada | `fcac5ea` | fix(docker): permisos que Roundcube pueda leer y chmod solo sobre archivos propios |
+| 2026-11-30 | Alejandro Quesada | `70eded6` | fix(email): rechazar remitentes de paas.internal sin autenticar en el puerto 25 |
+| 2026-11-30 | Alejandro Quesada | `1f19ac3` | fix(ca): elegir OpenSSL en vez de LibreSSL también en preparar-tls.sh |
+| 2026-11-30 | Alejandro Quesada | `2550b24` | feat(ca): certificado de mail.paas.internal firmado por la CA real |
+| 2026-11-28 | Angie Esquivel | `7eccd1a` | feat(dns): ip pública fija aparte y bind9 autoritativo de examenpaas.tech en la ec2 |
+| 2026-11-28 | Angie Esquivel | `657548d` | docs(bitacora): registro de horas F3 del 2026-11-28 (email y ldap con ad) |
+| 2026-11-28 | Angie Esquivel | `b2727ec` | docs(ldap): diseño y prueba real de la sincronización con AD (adr-0004 y §4) |
+| 2026-11-28 | Angie Esquivel | `25060d6` | feat(ldap): sincronizador por ldaps verificado contra la raíz del AD |
+| 2026-11-28 | Angie Esquivel | `44b7c65` | fix(tf): arranque del AD con formato yaml de ec2launch v2 y etapa de AD CS |
+| 2026-11-28 | Angie Esquivel | `e968f51` | docs(ldap): adr-0004, active directory en ec2 y sincronización con openldap |
+| 2026-11-28 | Angie Esquivel | `38398e4` | feat(ldap): openldap, phpldapadmin y sincronizador ad -> openldap |
+| 2026-11-28 | Angie Esquivel | `6759216` | feat(vpn): cliente docker01 con ip fija y ruta solo hacia la vpc del ad |
+| 2026-11-28 | Angie Esquivel | `baa6139` | feat(tf): windows domain controller en ec2 (opcional con crear_ad) |
+| 2026-11-28 | Angie Esquivel | `01ff3f0` | fix(email): cerrar el relay abierto y no entregar fuera de paas.internal |
+| 2026-11-28 | Angie Esquivel | `b89f359` | docs(email): diseño y pruebas del correo en Docker local; contrato del certificado con B |
+| 2026-11-28 | Angie Esquivel | `079912e` | feat(email): docker-mailserver 16.0.1 y roundcube 1.6.22 con TLS de nuestra CA |
+| 2026-11-28 | Angie Esquivel | `ad63275` | feat(dns): BIND9 arm64 con zonas de paas.internal (F3, parte de A) |
+| 2026-11-27 | Angie Esquivel | `9b4f822` | docs(docs): actualizar ADR-0003 con FileServer en FreeBSD y sincronización con AD |
+| 2026-11-27 | Alejandro Quesada | `444400f` | docs(bitacora): horas de B del 2026-11-27 (F7) |
+| 2026-11-27 | Alejandro Quesada | `cf81b1c` | docs(demo): red de la defensa con el Linksys E1200 V2 (DD-WRT) y pruebas en el TEC |
+| 2026-11-27 | Alejandro Quesada | `06bc07a` | docs(bitacora): horas de B del 2026-11-27 (F4) |
+| 2026-11-27 | Alejandro Quesada | `0096119` | feat(k8s): WordPress en k3s con la base de datos de db01 (F4) |
+| 2026-11-27 | Alejandro Quesada | `68e37ce` | docs(bitacora): horas de B del 2026-11-27 (F3) |
+| 2026-11-27 | Alejandro Quesada | `1bf30c1` | feat(docker): OwnCloud, FTP y SMB en docker01 (F3, parte de B) |
+| 2026-11-27 | Alejandro Quesada | `22986c2` | docs(bitacora): horas de B del 2026-11-27 (F0 y F1) |
+| 2026-11-27 | Alejandro Quesada | `5d1d41f` | feat(nativo): CA propia, MySQL en db01 y WordPress en web01 (F1) |
+| 2026-11-27 | Alejandro Quesada | `3f8f488` | docs: respuestas del profesor y alcance de servicios (ADR-0003) |
+| 2026-11-26 | Angie Esquivel | `7e5800e` | docs(bitacora): registro de horas F2 del 2026-11-26 |
+| 2026-11-26 | Angie Esquivel | `8b4cde7` | docs(vpn): resultados de la prueba real de la F2 y limitación de TAP en macOS |
+| 2026-11-26 | Angie Esquivel | `698d841` | feat(vpn): instancia TUN en TCP 1195 para el teléfono |
+| 2026-11-26 | Angie Esquivel | `1b1cdb5` | docs(vpn): respuesta del profesor sobre TAP en el teléfono |
+| 2026-11-26 | Angie Esquivel | `fbab446` | docs(bitacora): registro de horas F0 del 2026-11-26 |
+| 2026-11-26 | Angie Esquivel | `e95af1a` | fix(tf): región us-east-2 y lock de proveedores |
+| 2026-11-26 | Angie Esquivel | `b0fa39f` | fix(infra): makefile con tabuladores, compatible con make 3.81 de macos |
+| 2026-11-26 | Angie Esquivel | `b03c246` | feat(vpn): rol openvpn con pki easy-rsa, tcp/tap, nat y clientes .ovpn |
+| 2026-11-26 | Angie Esquivel | `b432cf7` | feat(tf): key pair, security group, ec2, ip elástica e inventario de ansible |
+| 2026-11-26 | Angie Esquivel | `f131949` | chore(infra): gitignore de secretos y hooks de pre-commit |
+| 2026-11-25 | Alejandro Quesada | `2f3f5fe` | docs(bitacora): horas de B del 2026-11-25 y nombres completos |
+| 2026-11-25 | Alejandro Quesada | `9ae0a95` | fix(infra): NIC NAT de los clones por nombre, no por MAC |
+| 2026-11-25 | Alejandro Quesada | `b28f159` | feat(infra): anfitriona Mac con VMs Ubuntu 26.04 ARM64 (ADR-0002) |
+| 2026-11-25 | Alejandro Quesada | `0a5caf0` | docs: roles, dominio examenpaas.tech e introducción (kick-off) |
+| 2026-11-25 | Alejandro Quesada | `0c03624` | fix(infra): Makefile compatible con make 3.81 de macOS |
+| 2026-11-25 | Alejandro Quesada | `9d02076` | chore(infra): gitignore, pre-commit con gitleaks y plantillas de GitHub |
+| 2026-11-24 | Angie Esquivel | `1d46e23` | Initial structure |
+| 2026-11-24 | Angie Esquivel | `73590bb` | Initial commit |
+
+<!-- commits:fin -->
 
 ## Calificación según la rúbrica (0 a 10)
 

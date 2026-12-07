@@ -22,8 +22,12 @@ horas: ## Suma y valida las bitácoras
 horas-md: ## Tablas de horas para la §5 -> docs/build/horas.md
 	@mkdir -p $(BUILD) && python3 scripts/bitacora/sumar-horas.py docs/bitacoras --markdown > $(BUILD)/horas.md && echo "$(BUILD)/horas.md"
 
-commits: ## Reporte de commits para la §6 -> docs/build/commits.md
-	@mkdir -p $(BUILD) && bash scripts/git/reporte-commits.sh > $(BUILD)/commits.md && echo "$(BUILD)/commits.md"
+commits: ## Reporte de commits para la §6 -> docs/build/commits.md y dentro de docs/documentacion.md
+	@mkdir -p $(BUILD) && bash scripts/git/reporte-commits.sh > $(BUILD)/commits.md
+	@awk -v f=$(BUILD)/commits.md 'BEGIN { while ((getline l < f) > 0) r = r l "\n" } \
+	  /<!-- commits:inicio -->/ { print; printf "\n%s\n", r; salto = 1; next } \
+	  /<!-- commits:fin -->/ { salto = 0 } !salto' docs/documentacion.md > $(BUILD)/doc.tmp \
+	  && mv $(BUILD)/doc.tmp docs/documentacion.md && echo "$(BUILD)/commits.md y §6 de docs/documentacion.md"
 
 todos: ## Lista los TODO pendientes por estudiante
 	@grep -rnE 'TODO\((A|B|A\+B)\)' --exclude-dir=.git --exclude=Makefile --exclude=CONTRIBUTING.md . | sort || echo "Sin TODOs pendientes"
